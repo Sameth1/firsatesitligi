@@ -13,7 +13,7 @@ returns json
 language plpgsql
 security definer
 set search_path to 'public'
-as $
+as $$
 declare
   v_dakika integer;
   v_gun    integer;
@@ -90,7 +90,7 @@ begin
 
   return json_build_object('success', true, 'id', v_id);
 end;
-$;
+$$;
 
 revoke all on function public.submit_human_opportunity(inet, jsonb)
   from public, anon, authenticated;

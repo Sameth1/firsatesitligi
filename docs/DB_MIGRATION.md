@@ -1,6 +1,17 @@
 # FırsatBul — DB Migration Kılavuzu
 
-## Çalıştırma Sırası
+## Sıfırdan Kurulum
+
+Boş bir Supabase projesinde yalnız iki dosya, bu sırayla:
+
+```
+000_fresh_install.sql                → Şema, RLS, yetkiler, kategoriler (001–129'un son hâli)
+130_verified_refresh_2026_12_22.sql  → Kontrol edilmiş 50 fırsat
+```
+
+Bundan sonraki geçişler (131+) bunun üstüne çalıştırılır.
+
+## Eski Çalıştırma Sırası (tarihsel; 001–003 repoda yok)
 
 Supabase Dashboard → SQL Editor → her dosyayı sırayla yapıştır ve çalıştır:
 

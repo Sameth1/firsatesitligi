@@ -84,7 +84,7 @@ if hasattr(sys.stdout, "reconfigure"):
 load_dotenv()
 
 SUPABASE_URL = os.getenv(
-    "SUPABASE_URL", "https://hxwhelhcrynqatadijxz.supabase.co"
+    "SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.co"
 ).rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
