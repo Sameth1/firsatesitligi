@@ -158,7 +158,7 @@ const FRAG_GLASS = /* glsl */ `
     col = mix(col, min(col * 2.4 + 0.12, vec3(1.0)), fres * 0.55);
     col += uPulse * 0.30;
 
-    gl_FragColor = vec4(col, (uOpacity + fres * 0.26 + uPulse * 0.15));
+    gl_FragColor = vec4(col, (uOpacity + fres * 0.11 + uPulse * 0.15));
   }
 `
 
@@ -327,7 +327,9 @@ export default function SearchScene({ density = 1 }: { density?: number }) {
           uColorB: { value: new THREE.Vector3(...place.colors[1]) },
           uTime: { value: 0 },
           uPulse: { value: 0 },
-          uOpacity: { value: 0.15 },
+          // Kenardaki objeler dar ekranda yazının arkasına denk geliyor; soluk
+          // tutulmazsa cam panellerin içinden görünüp okumayı bozuyor.
+          uOpacity: { value: 0.05 },
         },
         transparent: true,
         depthWrite: false,

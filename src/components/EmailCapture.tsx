@@ -43,14 +43,14 @@ export default function EmailCapture({ searchSnapshot }: {
       display: 'flex', alignItems: 'center', gap: 10,
     }}>
       <span style={{ fontSize: 18 }} aria-hidden="true">✓</span>
-      Kaydedildi — deadline yaklaştığında seni haberdar edeceğiz.
+      Kaydedildi — son tarih yaklaştığında seni haberdar edeceğiz.
     </div>
   )
 
   return (
     <div className="glass-panel" style={{ padding: '20px 22px' }}>
       <div style={{ fontSize: 14.5, fontWeight: 600, color: 'var(--text-hi)', marginBottom: 4 }}>
-        Deadline yaklaştığında haber verelim mi?
+        Son tarih yaklaştığında haber verelim mi?
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-low)', marginBottom: 14 }}>
         Hesap açılmaz. Sadece hatırlatma için.

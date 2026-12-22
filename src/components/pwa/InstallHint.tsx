@@ -114,8 +114,10 @@ export default function InstallHint() {
     window.addEventListener('beforeinstallprompt', onReady)
 
     // Olay hiç gelmezse elle tarif et.
+    // Tarif Android Chrome menüsünü anlatıyor; masaüstünde karşılığı yok.
+    const isAndroid = /android/i.test(navigator.userAgent)
     const timer = window.setTimeout(() => {
-      setMode(current => current ?? 'manual')
+      if (isAndroid) setMode(current => current ?? 'manual')
     }, FALLBACK_MS)
 
     return () => {

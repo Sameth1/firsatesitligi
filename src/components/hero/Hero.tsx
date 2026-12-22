@@ -206,7 +206,7 @@ export default function Hero({ onStart }: { onStart: () => void }) {
           textShadow: '0 2px 30px rgba(24, 16, 74, 0.35)',
         }}>
           {HEADLINE.map((part, i) => (
-            <span key={i} style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom' }}>
+            <span key={i} style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.16em', marginBottom: '-0.16em' /* Ş kuyruğu kesilmesin */ }}>
               <span data-fx="word" style={{ display: 'inline-block' }}>
                 {part}
               </span>

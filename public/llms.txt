@@ -2,11 +2,11 @@
 
 > Türkiye'deki gençler için ücretsiz yurt dışı fırsat arama platformu.
 
-fırsateşitliği (firsatesitligi.com), Türkiye vatandaşlarının burs, gönüllülük, staj, yaz okulu, gençlik projesi ve değişim programlarını kolayca bulmasını sağlayan açık kaynaklı bir web uygulamasıdır.
+fırsateşitliği (https://firsatesitligi.vercel.app), Türkiye vatandaşlarının burs, gönüllülük, staj, yaz okulu, gençlik projesi ve değişim programlarını kolayca bulmasını sağlayan açık kaynaklı bir web uygulamasıdır.
 
 ## Ne İşe Yarar?
 
-Kullanıcılar yaş, vatandaşlık, eğitim seviyesi, bölüm, hedef ülke ve dil bilgisi gibi kişisel parametrelerini girerek kendilerine uygun yurt dışı fırsatlarını filtreler. Platform, tam eşleşme bulunamadığında filtreleri otomatik olarak gevşeterek her zaman sonuç döndürür.
+Kullanıcılar yaş, vatandaşlık, eğitim seviyesi, bölüm, hedef ülke ve dil bilgisi gibi kişisel parametrelerini girerek kendilerine uygun yurt dışı fırsatlarını filtreler. Tam eşleşme çıkmazsa bölüm, eğitim kademesi ve dil filtreleri sırayla gevşetilir ve bu kullanıcıya söylenir. Ülke, vatandaşlık ve yaş gevşetilmez.
 
 ## Hedef Kitle
 
@@ -26,7 +26,7 @@ Kullanıcılar yaş, vatandaşlık, eğitim seviyesi, bölüm, hedef ülke ve di
 ## Özellikler
 
 - Kişiselleştirilmiş eşleştirme (yaş, eğitim seviyesi, bölüm, dil, ülke)
-- Akıllı fallback: filtreler kademeli gevşetilerek her zaman sonuç gösterilir
+- Akıllı fallback: eşleşme yoksa bölüm, kademe ve dil filtreleri kademeli gevşetilir
 - Tamamen ücretsiz, hesap gerektirmez
 - Türkçe arayüz
 - Mobil uyumlu
@@ -43,7 +43,7 @@ Kullanıcılar yaş, vatandaşlık, eğitim seviyesi, bölüm, hedef ülke ve di
 fırsateşitliği platformunda yaşını, eğitim seviyeni ve gitmek istediğin ülkeyi seçerek sana uygun bursları görebilirsin.
 
 **Hangi ülkelere fırsat var?**
-Almanya, Fransa, İspanya, İngiltere, ABD, İtalya, Hollanda, İsveç, Avusturya, Belçika ve daha fazlası.
+Almanya, Fransa, İspanya, İngiltere, ABD, İtalya, Hollanda, İsveç, Avusturya, Belçika, Macaristan, Polonya, Romanya, Portekiz ve daha fazlası.
 
 **Ücretli mi?**
 Hayır, tamamen ücretsizdir.

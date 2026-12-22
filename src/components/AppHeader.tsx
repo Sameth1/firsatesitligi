@@ -30,7 +30,7 @@ export default function AppHeader({ searchSnapshot, rightSlot }: AppHeaderProps)
           }}>fırsat</span>eşitliği
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
           {rightSlot}
           <button
             onClick={() => setShowModal(true)}

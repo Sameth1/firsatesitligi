@@ -36,7 +36,9 @@ on:
 jobs:
   discover:
     name: Find verified opportunity candidates
-    runs-on: ubuntu-latest
+    # Sabit sürüm: scrapling 0.4.8 playwright 1.59'a kilitli. ubuntu-latest
+    # 26.04'e geçince `scrapling install` tarayıcıyı kuramadı (30 Kasım, 7 Aralık).
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:

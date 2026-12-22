@@ -1,6 +1,15 @@
 # Fırsat Eşitliği — Güncel Proje Devralma Notu
 
-Son güncelleme: 11 Eylül 2026
+Son güncelleme: 22 Aralık 2026
+
+## 22 Aralık 2026 — veritabanı kapalı
+
+- Sitenin Supabase projesi cevap vermiyor; alan adı çözülmüyor. Muhtemel neden: hareketsizlik yüzünden durduruldu. Projeyi yalnız sahibi olan hesap geri açabilir.
+- Dört GitHub görevi de `disabled_inactivity` durumunda. Veritabanı açılınca elle yeniden açılmalı.
+- Canlı arama düşerse site `src/data/verified-opportunities.json` listesine geçer ve bunu kullanıcıya söyler. Eşleştirme kuralı `src/lib/verified-fallback.ts` içinde ve migration 128 ile aynı.
+- Migration 130 bekliyor: aynı 50 kaydı veritabanına ekler, süresi dolanları kapatır. JSON değişirse `python3 scripts/render_verified_sql.py` çalıştırılmalı.
+- `/api/health` günde bir kez veritabanına sorgu atar (Vercel Cron); proje yeniden durdurulmasın diye.
+- Veritabanı açılınca Supabase anahtarları yenilenmeli, eski anahtarlar kapatılmalı; ardından Vercel ve GitHub secret'ları güncellenmeli.
 
 ## Amaç
 
