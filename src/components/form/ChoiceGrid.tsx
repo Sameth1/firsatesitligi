@@ -94,7 +94,9 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
 
       <div style={{
         display: 'grid',
-        gridTemplateColumns: `repeat(auto-fit, minmax(min(${minWidth}px, 100%), 1fr))`,
+        // `columns` üst sınır: geniş ekranda son satır yarım kalmasın diye daha
+        // fazla sütun açılmaz, dar ekranda ise kart en az `minWidth` kalır.
+        gridTemplateColumns: `repeat(auto-fit, minmax(min(max(${minWidth}px, calc((100% - ${(columns - 1) * 10}px) / ${columns})), 100%), 1fr))`,
         gap: 10,
       }}>
         {options.map(o => {

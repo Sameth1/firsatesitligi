@@ -14,11 +14,14 @@
  *    ikonlar değişmez; ağa çıkmaya gerek yok.
  *
  *  • Sürüm değişince eski cache'ler siliniyor, skipWaiting + clients.claim ile
- *    yeni SW hemen devralıyor. Bozuk bir sürüm yayınlanırsa bir sonraki yayın
+ *    yeni SW hemen devralıyor ve açık kalmış eski sekmeleri bir kez yeniliyor
+ *    (eski sayfa, kapatılmış bir veritabanına bağlanıp "Arama yapılamadı"
+ *    diyordu). Kullanıcıyı eski sayfadan kurtarmak gerektiğinde VERSION'ı
+ *    artırmak yeter. Bozuk bir sürüm yayınlanırsa bir sonraki yayın
  *    kullanıcıyı kilitli bırakmadan kurtarabilsin diye.
  */
 
-const VERSION = 'v1';
+const VERSION = 'v2';
 const SHELL_CACHE = `fe-shell-${VERSION}`;
 const ASSET_CACHE = `fe-assets-${VERSION}`;
 const OFFLINE_URL = '/offline';
@@ -38,15 +41,23 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(
-        keys
-          .filter((k) => k.startsWith('fe-') && k !== SHELL_CACHE && k !== ASSET_CACHE)
-          .map((k) => caches.delete(k)),
-      ))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil((async () => {
+    const old = (await caches.keys())
+      .filter((k) => k.startsWith('fe-') && k !== SHELL_CACHE && k !== ASSET_CACHE);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+
+    // Önceki sürümden kalan önbellek varsa açık sekmeler de eski sayfayı
+    // çalıştırıyordur; bir kez yenilenirler. İlk ziyarette (old boş) yenileme
+    // yok. Admin'e dokunulmaz: yarım kalmış bir inceleme kaybolmasın.
+    if (old.length === 0) return;
+    const pages = await self.clients.matchAll({ type: 'window' });
+    // BEKLENMEZ: yenilenen sayfanın isteği bu SW'den geçiyor, SW ise activate
+    // bitmeden istek karşılamıyor; await edilirse ikisi birbirini kilitler.
+    pages
+      .filter((c) => !new URL(c.url).pathname.startsWith('/admin'))
+      .forEach((c) => { c.navigate(c.url).catch(() => undefined); });
+  })());
 });
 
 function isStaticAsset(url) {

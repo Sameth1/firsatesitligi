@@ -12,6 +12,7 @@ import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
 import { CATEGORY_ICON_SRC, CATEGORY_ACCENT } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { ALL_COUNTRIES, POPULAR_CITIZENSHIP_CODES, countryNameTr } from '@/lib/countries'
+import { CATEGORIES } from '@/lib/categories'
 import { FIELDS, FIELD_LABELS } from '@/lib/fields'
 import { formatDateTr } from '@/lib/format-date'
 import gsap from 'gsap'
@@ -32,19 +33,18 @@ const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'BE', label: 'Belçika',     language: 'Fransızca' },
   { code: 'AT', label: 'Avusturya',   language: 'Almanca' },
   { code: 'SE', label: 'İsveç',       language: 'İsveççe' },
+  { code: 'PL', label: 'Polonya',     language: 'Lehçe' },
+  { code: 'CZ', label: 'Çekya',       language: 'Çekçe' },
+  { code: 'RO', label: 'Romanya',     language: 'Rumence' },
+  { code: 'PT', label: 'Portekiz',    language: 'Portekizce' },
+  { code: 'HU', label: 'Macaristan',  language: 'Macarca' },
+  { code: 'FI', label: 'Finlandiya',  language: 'Fince' },
+  { code: 'GR', label: 'Yunanistan',  language: 'Yunanca' },
+  { code: 'JP', label: 'Japonya',     language: 'Japonca' },
 ]
 
 /** Canlı arama bu sürede dönmezse yedek listeye geçilir. */
 const SEARCH_TIMEOUT_MS = 8000
-
-const CATEGORIES = [
-  { slug: 'scholarship',   label: 'Burs' },
-  { slug: 'volunteering',  label: 'Gönüllülük' },
-  { slug: 'youth_project', label: 'Gençlik Projesi' },
-  { slug: 'internship',    label: 'Staj' },
-  { slug: 'summer_school', label: 'Yaz Okulu' },
-  { slug: 'exchange',      label: 'Değişim' },
-]
 
 // Form bileşenleri için görünüm listeleri. Değerler (value) yukarıdaki
 // listelerle birebir aynı — yalnız sunum katmanı zenginleşiyor,
@@ -70,23 +70,15 @@ const CITIZENSHIP_OPTIONS = [
   })),
 ]
 
-// Kategoriler tek showpiece satırında duruyor: Higgsfield ile üretilmiş cam 3B
+// Kategoriler altışarlı iki showpiece satırında duruyor: Higgsfield ile üretilmiş cam 3B
 // ikonlar + her kartın kendi vurgu rengi.
 const CATEGORY_OPTIONS = CATEGORIES.map(c => ({
   value: c.slug,
   label: c.label,
   iconSrc: CATEGORY_ICON_SRC[c.slug],
-  accent: CATEGORY_ACCENT[c.slug],
+  accent: c.accent,
+  note: c.blurb,
 }))
-
-const CATEGORY_BLURB: Record<string, string> = {
-  scholarship:   'Öğrenim ücreti + yaşam gideri',
-  volunteering:  'Masrafların karşılanır',
-  youth_project: 'Kısa süreli, tam fonlu',
-  internship:    'Şirket / kurum deneyimi',
-  summer_school: '2–6 haftalık programlar',
-  exchange:      'Bir–iki dönem yurt dışı',
-}
 
 const STUDY_LEVEL_OPTIONS = [
   { value: 'high_school', label: 'Lise',          icon: '🏫' },
@@ -244,6 +236,16 @@ export default function Home() {
   ]
   const activeFilterCount = filledFlags.filter(Boolean).length
   const progress = Math.round((activeFilterCount / filledFlags.length) * 100)
+
+  // Yedek liste aramadan ÖNCE belleğe alınır. Yalnız hata anında çekilseydi,
+  // ağ koptuğunda ya da yeni yayın eski dosyayı kaldırdığında o da gelmez,
+  // kullanıcı sonuç yerine hata görürdü.
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      import('@/lib/verified-fallback').catch(() => undefined)
+    }, 3000)
+    return () => window.clearTimeout(id)
+  }, [])
 
   async function handleSearch() {
     setLoading(true)
@@ -453,7 +455,7 @@ export default function Home() {
             <ChoiceGrid
               label="Fırsat türü"
               hint="opsiyonel"
-              options={CATEGORY_OPTIONS.map(o => ({ ...o, note: CATEGORY_BLURB[o.value] }))}
+              options={CATEGORY_OPTIONS}
               value={category}
               onChange={setCategory}
               columns={6}

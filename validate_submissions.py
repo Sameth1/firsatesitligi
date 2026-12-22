@@ -73,7 +73,7 @@ import requests
 from bs4 import BeautifulSoup
 from dotenv import load_dotenv
 
-from discovery_gate import ONLINE_ONLY_RE
+from discovery_gate import ONLINE_ONLY_RE, VALID_CATEGORIES as VALID_CATEGORY_SLUGS
 from application_links import (
     CLOSED_FORM_REASON, is_closed_form, is_safe_guided_url, resolve_application_route,
 )
@@ -146,10 +146,6 @@ PAGE_CHAR_LIMIT = TARGET_PAGE_CHAR_LIMIT + SOURCE_PAGE_CHAR_LIMIT
 # tarama ise sayfanın tamamına bakmalı. Üst sınır yalnız patolojik sayfalar için.
 FULL_SCAN_CHAR_LIMIT = 400_000
 VALID_FUNDING_TYPES = {"full", "partial", "free", "stipend"}
-VALID_CATEGORY_SLUGS = {
-    "scholarship", "volunteering", "youth_project",
-    "internship", "summer_school", "exchange",
-}
 VALID_STUDY_LEVELS = {
     "high_school", "bachelor", "master", "phd", "graduate", "any",
 }
@@ -370,7 +366,8 @@ kanıttır. Her önerilen alan için sayfa metninden kısa, birebir bir alıntı
 Kanıt yoksa alanı null bırak.
 
 category_slug yalnız scholarship|volunteering|youth_project|internship|
-summer_school|exchange olabilir. host_countries ISO-3166 iki harfli büyük kod
+summer_school|exchange|research|competition|entrepreneurship|conference|
+fellowship|residency olabilir. host_countries ISO-3166 iki harfli büyük kod
 veya global için * dizisidir. deadline_text yalnız YYYY-MM-DD biçiminde tam ve
 gelecekte bir tarih olabilir. funding_type yalnız full|partial|free|stipend;
 study_level yalnız high_school|bachelor|master|phd|graduate|any değerlerinden oluşan dizidir.
