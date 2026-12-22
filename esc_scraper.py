@@ -5,8 +5,12 @@ Avrupa Gençlik Portalı'nın (youth.europa.eu) ESC ilan veritabanı, Avrupa
 Komisyonu'nun resmî kaynağı. Portal ilanları herkese açık bir arama API'sinden
 alıyor:
 
-  GET https://youth.europa.eu/api/rest/eyp/v1/search_en
-      ?type=Opportunity&filters[status]=open&size=500&from=0
+  GET https://youth.europa.eu/api/rest/eyp/v1/search/<base64(JSON sorgu)>
+      {"type": "Opportunity", "size": 500, "from": 0, "filters": {"status": "open"}}
+
+(Aralık 2026'ya kadar sorgu `search_en?type=Opportunity&...` biçimindeydi. O adres
+hâlâ 200 dönüyor ama parametreleri yok sayıp MAKALE listeliyor; bu yüzden dönen
+kayıtların gerçekten açık ilan olduğu ayrıca denetlenir.)
 
 Her ilan yapılandırılmış alanlarla geliyor: ev sahibi ülke, başvuru son tarihi
 (`date_application_end` ya da `has_no_deadline`), gönüllülerin hangi
@@ -55,6 +59,7 @@ Kullanım:
 """
 
 import argparse
+import base64
 import html
 import json
 import os
@@ -76,7 +81,7 @@ load_dotenv()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "https://hxwhelhcrynqatadijxz.supabase.co").rstrip("/")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
-API_URL = "https://youth.europa.eu/api/rest/eyp/v1/search_en"
+API_URL = "https://youth.europa.eu/api/rest/eyp/v1/search/"
 DETAIL_URL = "https://youth.europa.eu/solidarity/placement/{id}_en"
 PAGE_SIZE = 500
 MAX_RECORDS = 6000
@@ -123,20 +128,33 @@ def insert(record):
 
 # ─── API ─────────────────────────────────────────────────────────────────────
 
+def search_url(size, offset):
+    """Portalın kendi arayüzünün kullandığı adres: sorgu base64 JSON olarak yolda."""
+    query = {"type": "Opportunity", "size": size, "from": offset,
+             "filters": {"status": "open"}}
+    raw = json.dumps(query, separators=(",", ":")).encode("utf-8")
+    return API_URL + base64.urlsafe_b64encode(raw).decode("ascii")
+
+
 def fetch_open_opportunities(max_records=MAX_RECORDS):
-    """Açık (status=open) bütün ilanlar, sayfa sayfa."""
+    """Açık (status=open) bütün ilanlar, sayfa sayfa.
+
+    API biçimi değişirse portal hata vermek yerine alakasız içerik
+    döndürebiliyor. İlan olmayan satır görülürse ValueError atılır; yoksa
+    --sync yayındaki bütün ESC ilanlarını "portalda yok" sanıp kaldırırdı.
+    """
     rows, offset = [], 0
     while offset < max_records:
-        res = requests.get(API_URL, headers=HTTP_HEADERS, timeout=60, params={
-            "type": "Opportunity", "size": PAGE_SIZE, "from": offset,
-            "filters[status]": "open",
-        })
+        res = requests.get(search_url(PAGE_SIZE, offset), headers=HTTP_HEADERS, timeout=60)
         res.raise_for_status()
         data = res.json()
         hits = (data.get("hits") or {}).get("hits") or []
         if not hits:
             break
-        rows.extend(hit.get("_source") or {} for hit in hits)
+        page = [hit.get("_source") or {} for hit in hits]
+        if any(op.get("status") != "open" or not op.get("id") for op in page):
+            raise ValueError("ESC API'si açık ilan dışında kayıt döndürdü; sorgu biçimi değişmiş olabilir")
+        rows.extend(page)
         offset += len(hits)
         total = ((data.get("hits") or {}).get("total") or {}).get("value", 0)
         if offset >= total:

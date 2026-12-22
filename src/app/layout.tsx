@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     title: "fırsateşitliği — Yurt Dışı Burs ve Fırsatlar",
     description:
       "Türkiye'deki gençler için ücretsiz yurt dışı fırsat arama platformu. Profiline göre burs, staj ve gönüllülük fırsatlarını keşfet.",
-    url: "https://firsatesitligi.com",
+    url: "https://firsatesitligi.vercel.app",
     siteName: "fırsateşitliği",
     locale: "tr_TR",
     type: "website",
@@ -57,7 +57,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: "https://firsatesitligi.com",
+    canonical: "https://firsatesitligi.vercel.app",
   },
   verification: {
     google: "CCtWFTzsam76Ve-zq4EGmiZLMCCbCmqAxKaEvs8ISn0",

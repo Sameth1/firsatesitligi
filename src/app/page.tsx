@@ -13,6 +13,7 @@ import { CATEGORY_ICON_SRC, CATEGORY_ACCENT } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { ALL_COUNTRIES, POPULAR_CITIZENSHIP_CODES, countryNameTr } from '@/lib/countries'
 import { FIELDS, FIELD_LABELS } from '@/lib/fields'
+import { formatDateTr } from '@/lib/format-date'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import RangeSlider from '@/components/form/RangeSlider'
@@ -27,11 +28,14 @@ const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'CH', label: 'İsviçre',     language: 'Almanca / Fransızca' },
   { code: 'IT', label: 'İtalya',      language: 'İtalyanca' },
   { code: 'ES', label: 'İspanya',     language: 'İspanyolca' },
-  { code: 'NL', label: 'Hollanda',    language: 'Flamenkçe' },
+  { code: 'NL', label: 'Hollanda',    language: 'Felemenkçe' },
   { code: 'BE', label: 'Belçika',     language: 'Fransızca' },
   { code: 'AT', label: 'Avusturya',   language: 'Almanca' },
   { code: 'SE', label: 'İsveç',       language: 'İsveççe' },
 ]
+
+/** Canlı arama bu sürede dönmezse yedek listeye geçilir. */
+const SEARCH_TIMEOUT_MS = 8000
 
 const CATEGORIES = [
   { slug: 'scholarship',   label: 'Burs' },
@@ -53,6 +57,7 @@ const COUNTRY_OPTIONS = COUNTRIES.map(c => ({
   iconNode: <Flag code={c.code} size={28} />,
   note: c.language ?? undefined,
 }))
+const TILE_COUNTRY_CODES = new Set(COUNTRIES.map(c => c.code))
 
 // 5. Vatandaşlık: ISO kodu yazdırmak yerine bayraklı, aranabilir ülke listesi.
 // Sık seçilenler en üstte; seçilen ülkenin ISO kodu sisteme aynen gidiyor.
@@ -98,7 +103,7 @@ const LANGUAGE_OPTIONS = [
   { value: 'fr', label: 'Fransızca' },
   { value: 'es', label: 'İspanyolca' },
   { value: 'it', label: 'İtalyanca' },
-  { value: 'nl', label: 'Flamenkçe' },
+  { value: 'nl', label: 'Felemenkçe' },
   { value: 'tr', label: 'Türkçe' },
 ]
 
@@ -151,6 +156,8 @@ export default function Home() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
   const [searchSnapshot, setSearchSnapshot] = useState<Record<string, unknown>>({})
   const [searchError, setSearchError] = useState<string | null>(null)
+  /** Doluysa sonuçlar yedek listeden geldi; değer listenin kontrol tarihi. */
+  const [fallbackDate, setFallbackDate] = useState<string | null>(null)
   /** Sonuç 0 çıkınca gevşetilen filtrelerin adları — kullanıcıya söylüyoruz. */
   const [relaxedFilters, setRelaxedFilters] = useState<string[]>([])
 
@@ -254,9 +261,11 @@ export default function Home() {
       p_language:      language,
     }
 
-    const fetchOne = async (p: MatchParams) => {
+    const fetchLive = async (p: MatchParams) => {
       try {
-        const res = await supabase.rpc('match_opportunities', p)
+        const res = await supabase
+          .rpc('match_opportunities', p)
+          .abortSignal(AbortSignal.timeout(SEARCH_TIMEOUT_MS))
         if (res.error) {
           return { ok: false as const, error: res.error.message, rows: [] as Opportunity[] }
         }
@@ -272,6 +281,13 @@ export default function Home() {
         return { ok: false as const, error: message, rows: [] as Opportunity[] }
       }
     }
+
+    // Canlı arama bir kez düşerse bu aramanın kalanı yedek listeden yapılır;
+    // iki kaynak aynı sonuç ekranında karışmaz.
+    let fallback: typeof import('@/lib/verified-fallback') | null = null
+    const fetchOne = async (p: MatchParams) => (
+      fallback ? { ok: true as const, rows: fallback.matchFallback(p) } : fetchLive(p)
+    )
 
     // Ülke seçilmediyse tek arama (bütün ülkeler); seçildiyse her ülke için
     // bir arama, sonuçlar birleşik. Gevşetme aşağıda ülkeye hiç dokunmaz.
@@ -310,7 +326,16 @@ export default function Home() {
 
     let res = await run(params)
     if (!res.ok) {
-      setSearchError(res.error)
+      console.error('match_opportunities:', res.error)
+      try {
+        fallback = await import('@/lib/verified-fallback')
+        res = await run(params)
+      } catch {
+        // Yedek liste de yüklenemedi (ör. çevrimdışı): aşağıda hata gösterilir.
+      }
+    }
+    if (!res.ok) {
+      setSearchError('İnternet bağlantını kontrol edip tekrar dene.')
       setResults([])
       setRelaxedFilters([])
       setLoading(false)
@@ -323,18 +348,13 @@ export default function Home() {
       ;(params as Record<string, unknown>)[f.key as string] = null
       relaxed.push(f.label)
       const next = await run(params)
-      if (!next.ok) {
-        setSearchError(next.error)
-        setResults([])
-        setRelaxedFilters(relaxed)
-        setLoading(false)
-        return
-      }
+      if (!next.ok) break   // gevşetme isteğe bağlı; ilk aramanın sonucu (0) geçerli
       res = next
     }
 
     setResults(res.rows)
-    setRelaxedFilters(relaxed)
+    setRelaxedFilters(res.rows.length > 0 ? relaxed : [])
+    setFallbackDate(fallback?.FALLBACK_CHECKED_ON ?? null)
     setActiveCategory(null)
     // `country` ilk seçim: öneri formu tek ev sahibi ülkeyi önceden dolduruyor.
     setSearchSnapshot({
@@ -415,9 +435,6 @@ export default function Home() {
             }}
           >
             <strong>Arama yapılamadı.</strong> {searchError}
-            <div style={{ marginTop: 8, fontSize: 12, color: 'var(--text-mid)' }}>
-              Lütfen kısa bir süre sonra tekrar deneyin.
-            </div>
           </div>
         )}
 
@@ -521,14 +538,35 @@ export default function Home() {
                   multiple
                   label="Nereye gitmek istiyorsun?"
                   hint="opsiyonel · birden çok seçebilirsin"
-                  options={COUNTRY_OPTIONS}
+                  options={[
+                    ...COUNTRY_OPTIONS,
+                    ...countries.filter(code => !TILE_COUNTRY_CODES.has(code)).map(code => ({
+                      value: code,
+                      label: countryNameTr(code),
+                      iconNode: <Flag code={code} size={28} />,
+                    })),
+                  ]}
                   value={countries}
                   onChange={setCountries}
                   columns={4}
                   accent="#9B6BFF"
                 />
+                <div style={{ marginTop: 10 }}>
+                  <Picker
+                    placeholder="Başka ülke ekle"
+                    value={null}
+                    valueLabel={null}
+                    options={ALL_COUNTRIES
+                      .filter(c => !TILE_COUNTRY_CODES.has(c.code) && !countries.includes(c.code))
+                      .map(c => ({ value: c.code, label: c.nameTr }))}
+                    onChange={code => { if (code) setCountries(prev => [...prev, code]) }}
+                    renderIcon={code => <Flag code={code} size={20} />}
+                    searchPlaceholder="Ülke ara…"
+                    emptyHint="Ülke bulunamadı"
+                  />
+                </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-low)', marginTop: 8, lineHeight: 1.5 }}>
-                  Şu an açık fırsatı bulunan ülkeler listelenmiştir. Birden çok ülke seçersen hepsindeki fırsatlar birlikte listelenir; seçim yapmazsan tüm yurt içi ve yurt dışı fırsatlar taranır.
+                  Seçim yapmazsan bütün ülkeler taranır.
                 </div>
               </div>
 
@@ -554,7 +592,7 @@ export default function Home() {
           <div style={{ fontSize: 13, color: 'var(--text-mid)', lineHeight: 1.55 }}>
             {activeFilterCount === 0
               ? 'Hiç filtre seçmedin — tüm açık fırsatları getireceğiz.'
-              : `${activeFilterCount} filtre seçili · yalnızca tam eşleşen fırsatları getireceğiz.`}
+              : `${activeFilterCount} filtre seçili.`}
           </div>
           <button
             onClick={handleSearch}
@@ -610,6 +648,23 @@ export default function Home() {
             </button>
           }
         />
+
+        {fallbackDate && (
+          <div
+            role="status"
+            className="fx-fade-in-up"
+            style={{
+              margin: '0 0 18px', padding: '12px 15px', borderRadius: 13,
+              background: 'rgba(92, 158, 255, 0.10)',
+              border: '1px solid rgba(92, 158, 255, 0.34)',
+              fontSize: 13, lineHeight: 1.55, color: '#C5DAFF',
+            }}
+          >
+            <strong>Canlı listeye şu an ulaşamıyoruz.</strong>{' '}
+            Bunun yerine {formatDateTr(fallbackDate)} tarihinde kontrol ettiğimiz
+            daha kısa listeyi gösteriyoruz.
+          </div>
+        )}
 
         {/* Gevşetilen filtreler — sessizce yapılırsa kullanıcı sonuçların
             neden istediğinden geniş olduğunu anlamaz. Ülke/vatandaşlık/yaş
@@ -745,14 +800,15 @@ export default function Home() {
 
         {/* Email capture */}
         <div style={{ maxWidth: 680, margin: '0 auto' }}>
-          <EmailCapture searchSnapshot={searchSnapshot} />
+          {/* Hatırlatma kaydı da aynı veritabanına yazıyor; o kapalıyken form çalışmaz. */}
+          {!fallbackDate && <EmailCapture searchSnapshot={searchSnapshot} />}
 
           {/* Disclaimer */}
           <p style={{
             fontSize: 10.5, color: 'var(--text-low)', textAlign: 'center',
             marginTop: 20, lineHeight: 1.6,
           }}>
-            Deadline ve şartlar değişebilir. Başvurmadan önce resmi sayfayı mutlaka kontrol edin.
+            Son tarih ve şartlar değişebilir. Başvurmadan önce resmî sayfayı mutlaka kontrol et.
           </p>
         </div>
       </div>

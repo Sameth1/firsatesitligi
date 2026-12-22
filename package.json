@@ -48,6 +48,8 @@
     "db:126": "npx supabase db query --linked -f docs/sql/126_field_taxonomy_expansion.sql",
     "db:127": "npx supabase db query --linked -f docs/sql/127_citizenship_lists_and_religion_removal.sql",
     "db:128": "npx supabase db query --linked -f docs/sql/128_match_unspecified_never_filters.sql",
+    "db:129": "npx supabase db query --linked -f docs/sql/129_agent_policy_silence_guided_rolling.sql",
+    "db:130": "npx supabase db query --linked -f docs/sql/130_verified_refresh_2026_12_22.sql",
     "db:insert-programs": "node scripts/insert_programs.js"
   },
   "dependencies": {

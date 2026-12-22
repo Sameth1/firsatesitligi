@@ -1,3 +1,5 @@
+import base64
+import json
 import unittest
 from unittest.mock import patch
 from datetime import date
@@ -106,6 +108,24 @@ class RecordTests(unittest.TestCase):
 
     def test_eu_country_codes_become_iso(self):
         self.assertEqual(esc.build_record(opportunity(country="EL"))["host_countries"], ["GR"])
+
+
+class FetchTests(unittest.TestCase):
+    """Portal Aralık 2026'da sorguyu yol içindeki base64 JSON'a taşıdı; eski adres
+    200 dönüp makale listesi veriyordu ve bütün ilanlar 'kapanmış' görünüyordu."""
+
+    def test_query_is_encoded_in_the_path(self):
+        token = esc.search_url(500, 1000)[len(esc.API_URL):].strip("/")
+        query = json.loads(base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)))
+        self.assertEqual(query, {"type": "Opportunity", "size": 500, "from": 1000,
+                                 "filters": {"status": "open"}})
+
+    def test_rows_that_are_not_open_opportunities_abort_the_run(self):
+        payload = {"hits": {"total": {"value": 1}, "hits": [{"_source": {"id": 1, "title": "Makale"}}]}}
+        with patch.object(esc.requests, "get") as get:
+            get.return_value.json.return_value = payload
+            with self.assertRaises(ValueError):
+                esc.fetch_open_opportunities()
 
 
 if __name__ == "__main__":

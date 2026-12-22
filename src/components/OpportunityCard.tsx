@@ -5,12 +5,20 @@ import { Opportunity } from '@/types'
 import { CATEGORY_ICON_SRC } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { countryNameTr } from '@/lib/countries'
+import { formatDateTr } from '@/lib/format-date'
 
 const FUNDING_LABELS: Record<string, string> = {
   full: 'Tam Burs',
   partial: 'Kısmi Burs',
   free: 'Ücretsiz',
   stipend: 'Harçlık',
+}
+
+// "Burs" sözü yalnız burs kategorisinde doğru; gönüllülük ya da projede
+// karşılanan şey masraflar.
+const COVERAGE_LABELS: Record<string, string> = {
+  full: 'Masraflar karşılanır',
+  partial: 'Kısmi destek',
 }
 
 const APPLICATION_LABELS: Record<string, string> = {
@@ -76,9 +84,13 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
     : (opp.details_url || opp.official_url)
   const applicationLabel = APPLICATION_LABELS[opp.application_method || ''] || 'Hemen Başvur'
 
+  const fundingLabel = (opp.category_slug !== 'scholarship' && COVERAGE_LABELS[opp.funding_type])
+    || FUNDING_LABELS[opp.funding_type] || opp.funding_type
+
+  // Tarihin boş olması "sürekli açık" demek değil; çoğu kayıtta yalnızca bilinmiyor.
   const deadlineText = opp.deadline
-    ? new Date(opp.deadline).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'Sürekli açık'
+    ? `Son başvuru: ${formatDateTr(opp.deadline)}`
+    : (opp.deadline_notes?.trim() || 'Son tarih için resmî sayfaya bak')
 
   // İmleci takip eden ışık — CSS ::after gradyanının merkezini besler.
   function handleMove(e: React.MouseEvent<HTMLElement>) {
@@ -144,7 +156,7 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
               border: `1px solid rgba(${funding.tint}, 0.42)`,
               color: funding.fg,
             }}>
-              {funding.icon} {FUNDING_LABELS[opp.funding_type] || opp.funding_type}
+              {funding.icon} {fundingLabel}
             </span>
             {/* Kullanıcı "DE, FR" gibi ISO kodlarını anlamıyor — bayrak + Türkçe ad.
                 '*' ve 'all' aynı anlama geliyor (kaynağa göre ikisi de yazılabiliyor). */}
@@ -202,6 +214,23 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
           <span style={{ fontWeight: 600, color: 'var(--text-hi)' }}>Kimler başvurabilir: </span>
           {opp.eligibility_notes_tr || opp.eligibility_notes}
         </p>
+      )}
+
+      {(opp.funding_notes || (opp.deadline && opp.deadline_notes)) && (
+        <div style={{ fontSize: 12.5, color: 'var(--text-mid)', lineHeight: 1.6 }}>
+          {opp.funding_notes && (
+            <p style={{ margin: 0 }}>
+              <span style={{ fontWeight: 600, color: 'var(--text-hi)' }}>Destek: </span>
+              {opp.funding_notes}
+            </p>
+          )}
+          {opp.deadline && opp.deadline_notes && (
+            <p style={{ margin: 0 }}>
+              <span style={{ fontWeight: 600, color: 'var(--text-hi)' }}>Tarih notu: </span>
+              {opp.deadline_notes}
+            </p>
+          )}
+        </div>
       )}
 
       {opp.documents.length > 0 && (
