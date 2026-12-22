@@ -2,14 +2,16 @@
 
 Son güncelleme: 22 Aralık 2026
 
-## 22 Aralık 2026 — veritabanı kapalı
+## 22 Aralık 2026 — yeni veritabanı
 
-- Sitenin Supabase projesi cevap vermiyor; alan adı çözülmüyor. Muhtemel neden: hareketsizlik yüzünden durduruldu. Projeyi yalnız sahibi olan hesap geri açabilir.
-- Dört GitHub görevi de `disabled_inactivity` durumunda. Veritabanı açılınca elle yeniden açılmalı.
-- Canlı arama düşerse site `src/data/verified-opportunities.json` listesine geçer ve bunu kullanıcıya söyler. Eşleştirme kuralı `src/lib/verified-fallback.ts` içinde ve migration 128 ile aynı.
-- Migration 130 bekliyor: aynı 50 kaydı veritabanına ekler, süresi dolanları kapatır. JSON değişirse `python3 scripts/render_verified_sql.py` çalıştırılmalı.
-- `/api/health` günde bir kez veritabanına sorgu atar (Vercel Cron); proje yeniden durdurulmasın diye.
-- Veritabanı açılınca Supabase anahtarları yenilenmeli, eski anahtarlar kapatılmalı; ardından Vercel ve GitHub secret'ları güncellenmeli.
+- Eski Supabase projesine (`hxwhelhcrynqatadijxz`) erişilemiyor. Yerine boş bir proje kuruldu: `xhwwfkosopijlkssqirp` (Frankfurt, ücretsiz plan).
+- Kurulum: `000_fresh_install.sql` + `130_verified_refresh_2026_12_22.sql`. Eski kayıtlar, öneriler, aboneler ve ajan hafızası taşınmadı.
+- Aşağıdaki bölümlerde geçen canlı sayılar ve "henüz uygulanmadı" notları **eski** projeye aittir.
+- Elle yapılacaklar: yeni projenin gizli anahtarı Vercel'e (`SUPABASE_SERVICE_ROLE_KEY`) ve GitHub'a (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) girilmeli. O zamana kadar öneri ve e-posta formları ile taramalar çalışmaz.
+- Admin girişi için Auth'ta kullanıcı, `admins` tablosunda satır ve Auth → URL Configuration'da site adresi gerekir.
+- Dört GitHub görevi `disabled_inactivity` durumunda; secret'lar girilince elle açılmalı.
+- Canlı arama düşerse site `src/data/verified-opportunities.json` listesine geçer ve bunu söyler. Eşleştirme kuralı `src/lib/verified-fallback.ts` içinde ve migration 128 ile aynı. JSON değişirse `python3 scripts/render_verified_sql.py` çalıştırılmalı.
+- `/api/health` günde bir kez veritabanına sorgu atar (Vercel Cron); ücretsiz proje durdurulmasın diye.
 
 ## Amaç
 

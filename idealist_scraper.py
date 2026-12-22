@@ -24,7 +24,7 @@ load_dotenv()
 
 # ─── Ayarlar ─────────────────────────────────────────────────────────────────
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://hxwhelhcrynqatadijxz.supabase.co")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.co")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")  # .env'e koy
 
 # idealist'in arka planda kullandığı JSON endpoint

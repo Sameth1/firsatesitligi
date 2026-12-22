@@ -19,6 +19,7 @@
     "db:097": "npx supabase db query --linked -f docs/sql/097_submission_review_memory.sql",
     "db:098": "npx supabase db query --linked -f docs/sql/098_remove_manual_improvement_queue.sql",
     "db:099": "npx supabase db query --linked -f docs/sql/099_strict_agent_approval_gate.sql",
+    "db:000": "npx supabase db query --linked -f docs/sql/000_fresh_install.sql",
     "db:100": "npx supabase db query --linked -f docs/sql/100_submission_source_url.sql",
     "db:101": "npx supabase db query --linked -f docs/sql/101_opportunity_summary_tr.sql",
     "db:102": "npx supabase db query --linked -f docs/sql/102_opportunity_review_queue.sql",

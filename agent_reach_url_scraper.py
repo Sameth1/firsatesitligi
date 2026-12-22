@@ -46,7 +46,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 load_dotenv()
 
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://hxwhelhcrynqatadijxz.supabase.co")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.co")
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 # HTTP isteği için zaman aşımı (sn) ve gizli tarayıcı fallback eşiği.
