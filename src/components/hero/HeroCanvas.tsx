@@ -14,13 +14,14 @@
  *     İlerlemeyi Hero'daki GSAP timeline'ı `flightBus` üzerinden verir; kelime
  *     stagger'ı aynı timeline'da olduğu için kelimeler uçağın izinde açılır.
  *
- * Performans: DPR 1.75 ile sınırlı, hero görünmezken (IntersectionObserver) ve
+ * Performans: DPR 1.25 ile sınırlı ve cihaza göre düşer (scene-budget), hero görünmezken (IntersectionObserver) ve
  * sekme arkadayken rAF durur, prefers-reduced-motion'da tek kare çizilir.
  */
 
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { RENDERER_OPTIONS, startSceneLoop } from '@/lib/scene-budget'
 import { getFlight, markFlightSceneReady } from './flightBus'
 
 const VERT_FULLSCREEN = /* glsl */ `
@@ -275,12 +276,12 @@ export default function HeroCanvas() {
 
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+      renderer = new THREE.WebGLRenderer(RENDERER_OPTIONS)
     } catch {
       return // WebGL yok — CSS gradient fallback'i görünür kalır
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25))
     renderer.setSize(host.clientWidth, host.clientHeight)
     renderer.domElement.style.display = 'block'
     host.appendChild(renderer.domElement)
@@ -314,7 +315,8 @@ export default function HeroCanvas() {
       uniforms: blobUniforms,
       transparent: true,
     })
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 48), blobMaterial)
+    // Geometri (binlerce üçgen) yalnız GLB gelmezse kurulur; bkz. fallbackToBlob.
+    const blob = new THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>(new THREE.BufferGeometry(), blobMaterial)
     // Baştan gizli: GLB gelecekse kullanıcı hiç blob görmesin ("önce bulut,
     // sonra kep" geçişi buydu). Yalnız GLB'nin gelmeyeceği kesinleşince açılır.
     blob.visible = false
@@ -394,6 +396,8 @@ export default function HeroCanvas() {
     // blob devreye girer — sahne asla objesiz kalmaz.
     function fallbackToBlob() {
       if (cancelled || heroObject) return
+      blob.geometry.dispose()
+      blob.geometry = new THREE.IcosahedronGeometry(0.85, 24)
       blob.visible = true
     }
 
@@ -695,7 +699,7 @@ export default function HeroCanvas() {
     io.observe(host)
 
     const clock = new THREE.Clock()
-    let raf = 0
+    let stopLoop = () => {}
 
     function draw() {
       const t = clock.getElapsedTime()
@@ -748,23 +752,17 @@ export default function HeroCanvas() {
       renderer.autoClear = true
     }
 
-    function loop() {
-      raf = requestAnimationFrame(loop)
-      if (!visible || document.hidden) return
-      draw()
-    }
-
     if (reduced) {
       draw() // tek kare: hareket yok ama sahne görünür
     } else {
-      loop()
+      stopLoop = startSceneLoop({ renderer, draw, isVisible: () => visible })
       // Sahne çizmeye başladı — Hero açılış timeline'ını şimdi başlatabilir.
       markFlightSceneReady()
     }
 
     return () => {
       cancelled = true
-      cancelAnimationFrame(raf)
+      stopLoop()
       if (heroObject) {
         // Materyal tüm mesh'lerde ortak — geometrileri burada, materyali
         // aşağıda bir kez bırakıyoruz.

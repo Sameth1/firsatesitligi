@@ -8,7 +8,7 @@ import { CATEGORY_ACCENT } from '@/lib/category-assets'
  *
  * Kayıtlar resmî sayfalarından elle kontrol edildi (`checked_on`). Aynı dosya
  * docs/sql/131'in da kaynağı; ikisini scripts/render_verified_sql.py eşitler.
- * Eşleştirme kuralı docs/sql/128 ile birebir aynı olmak zorunda: kural orada
+ * Eşleştirme kuralı docs/sql/128 ve 132 ile birebir aynı olmak zorunda: kural orada
  * değişirse burada da değişmeli.
  */
 
@@ -40,7 +40,9 @@ function matches(e: Entry, p: MatchParams, today: string): boolean {
 
   if (p.p_study_level !== 'any' && !allows(e.study_level, 'any', p.p_study_level)) return false
   if (!allows(e.target_fields, 'all', p.p_field)) return false
-  return allows(e.required_languages, 'all', p.p_language?.toLowerCase())
+  // Birden çok dil virgülle gelir; biri uyuyorsa yeter (bkz. 132).
+  return !p.p_language
+    || p.p_language.toLowerCase().split(',').some(code => allows(e.required_languages, 'all', code))
 }
 
 function toOpportunity(e: Entry, today: string): Opportunity {

@@ -1,5 +1,4 @@
 'use client'
-import Image from 'next/image'
 import { useRef } from 'react'
 import { Opportunity } from '@/types'
 import { CATEGORY_ICON_SRC } from '@/lib/category-assets'
@@ -130,7 +129,8 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
           border: `1px solid ${opp.category_color}44`,
         }}>
           {iconSrc
-            ? <Image src={iconSrc} alt="" width={34} height={34} style={{ objectFit: 'contain' }} />
+            // eslint-disable-next-line @next/next/no-img-element -- bkz. ChoiceGrid
+            ? <img src={iconSrc} alt="" width={34} height={34} loading="lazy" decoding="async" style={{ objectFit: 'contain' }} />
             : <span style={{ fontSize: 22, lineHeight: 1 }}>✨</span>}
         </span>
 

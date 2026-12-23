@@ -2,11 +2,12 @@
 
 /**
  * Açılış sahnesi — WebGL arka plan + GSAP ile koreografi.
- * İçerik metni DOM'da düz metin olarak durur (SEO/GEO için önemli); GSAP yalnız
- * görünürlük/dönüşüm animasyonu ekler, metni parçalayıp yeniden yazmaz.
+ * İçerik metni DOM'da düz metin olarak durur (SEO/GEO için önemli) ve HİÇ
+ * gizlenmez: sayfa açılır açılmaz okunur ve tıklanır. 3B sahne sayfa boşa
+ * çıkınca indirilir; kağıt uçak hazır metnin üstünden bir kez geçer.
  */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -17,6 +18,7 @@ import {
   setFlightProgress,
   whenFlightSceneReady,
 } from './flightBus'
+import { sceneAllowed, whenPageIdle } from '@/lib/scene-budget'
 
 // WebGL yalnız istemcide — SSR'da canvas oluşturulmaz.
 const HeroCanvas = dynamic(() => import('./HeroCanvas'), { ssr: false })
@@ -24,9 +26,8 @@ const HeroCanvas = dynamic(() => import('./HeroCanvas'), { ssr: false })
 // Başlık marka kilidinin kendisi. Header'daki logo iki tonlu (mor + siyah)
 // ama o beyaz zeminde duruyor; burada zemin zaten mor, o yüzden vurgu rengi
 // denendi ve okunmuyordu — başlığın tamamı beyaz kalıyor.
-// İki parça ayrı ayrı animasyona giriyor (uçak başlık bandını kat ederken);
-// aralarında boşluk YOK, dar ekranda taşmak yerine alt satıra kayabilsinler
-// diye ayrı inline-block'lar.
+// İki parçanın arasında boşluk YOK; dar ekranda taşmak yerine alt satıra
+// kayabilsinler diye ayrı inline-block'lar.
 // Büyük harf Türkçe kurallarına göre ELLE yazılıyor: CSS text-transform
 // uppercase, tarayıcı diline göre 'ı'yı 'I' yerine 'I' ama 'i'yi de 'I'
 // yapabiliyor (tr-TR yerelinde doğrusu 'İ'). Sabit metin bu riski kaldırıyor.
@@ -34,85 +35,36 @@ const HEADLINE = ['FIRSAT', 'EŞİTLİĞİ']
 
 export default function Hero({ onStart }: { onStart: () => void }) {
   const rootRef = useRef<HTMLElement>(null)
+  const [sceneReady, setSceneReady] = useState(false)
+
+  useEffect(() => {
+    if (!sceneAllowed()) return
+    return whenPageIdle(() => setSceneReady(true))
+  }, [])
 
   useEffect(() => {
     gsap.registerPlugin(ScrollTrigger)
 
     let cancelWaitForScene: (() => void) | null = null
-    let readyTimer = 0
     let intro: gsap.core.Timeline | null = null
 
     const ctx = gsap.context(() => {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-      // Animasyonsuz hâl: her şey yerinde ve okunur. Uçuş hiç başlamadığı için
-      // flightBus `active: false` kalır ve HeroCanvas uçağı çizmez.
-      const revealAll = () => gsap.set('[data-fx]', {
-        opacity: 1, y: 0, yPercent: 0, clipPath: 'inset(0% 0 0 0)',
-      })
+      if (reduced) return
 
-      if (reduced) {
-        revealAll()
-        return
-      }
-
-      // Uçuş yalnız ilk açılışta. Sonraki mount'larda içerik anında görünür.
-      if (!claimFlight()) {
-        revealAll()
-      } else {
-        /**
-         * Uçak ile kelimeler TEK zaman hattından beslenir.
-         *
-         * Uçuş eğrisi ekranın soluna taşan bir noktadan başlar; `t` ~0.15'te
-         * kadraja girer, ~0.32–0.65 arasında başlık bandını soldan sağa kat
-         * eder, ~0.82'de sağdan çıkar. Kelime stagger'ı bilerek bu aralığa
-         * (0.76s → 1.56s) oturtuldu: her kelime, uçak üstünden geçtikten hemen
-         * sonra izin içinde yukarı doğru açılır.
-         */
-        const FLIGHT_DURATION = 2.4
+      // Uçuş yalnız ilk açılışta ve yalnız sahne gerçekten açıldıysa oynar.
+      if (claimFlight()) {
         const flight = { t: 0 }
-
-        intro = gsap.timeline({
-          defaults: { ease: 'power3.out' },
-          onComplete: () => setFlightActive(false),
+        intro = gsap.timeline({ paused: true, onComplete: () => setFlightActive(false) })
+        intro.to(flight, {
+          t: 1,
+          duration: 2.4,
+          ease: 'none', // eğri yay-uzunluğuna göre örneklendiği için sabit hız
+          onStart: () => { setFlightProgress(0); setFlightActive(true) },
+          onUpdate: () => setFlightProgress(flight.t),
         })
-
-        intro
-          .to(flight, {
-            t: 1,
-            duration: FLIGHT_DURATION,
-            ease: 'none', // eğri yay-uzunluğuna göre örneklendiği için sabit hız
-            onStart: () => { setFlightProgress(0); setFlightActive(true) },
-            onUpdate: () => setFlightProgress(flight.t),
-          }, 0)
-          .fromTo('[data-fx="eyebrow"]',
-            { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.55 }, 0)
-          // uçağın izinde: başlık 2 parça, stagger buna göre büyütüldü ki
-          // ikinci parça da uçak bandı terk etmeden yerine otursun
-          .fromTo('[data-fx="word"]',
-            { opacity: 0, yPercent: 115 },
-            { opacity: 1, yPercent: 0, duration: 0.6, stagger: 0.34 }, 0.76)
-          .fromTo('[data-fx="sub"]',
-            { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.65 }, 1.55)
-          .fromTo('[data-fx="cta"]',
-            { opacity: 0, y: 18, scale: 0.96 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.55 }, 1.75)
-          .fromTo('[data-fx="proof"] > *',
-            { opacity: 0, y: 12 },
-            { opacity: 1, y: 0, duration: 0.5, stagger: 0.08 }, 1.95)
-          .fromTo('[data-fx="cue"]', { opacity: 0 }, { opacity: 1, duration: 0.5 }, 2.15)
-
-        // WebGL katmanı dinamik import; hazır olmadan başlarsak uçuşun ilk
-        // kareleri kaçar. Sahne gelmezse (WebGL yok) 600ms'te yine de başlar.
-        intro.pause(0)
-        let started = false
-        const start = () => {
-          if (started || !intro) return
-          started = true
-          intro.play(0)
-        }
-        cancelWaitForScene = whenFlightSceneReady(start)
-        readyTimer = window.setTimeout(start, 600)
+        cancelWaitForScene = whenFlightSceneReady(() => intro?.play(0))
       }
 
       // kaydırınca içerik yukarı süzülür — hero ile form arasında derinlik
@@ -140,7 +92,6 @@ export default function Hero({ onStart }: { onStart: () => void }) {
 
     return () => {
       cancelWaitForScene?.()
-      window.clearTimeout(readyTimer)
       // Uçuş bitmeden söküldüyse (StrictMode çift-mount, hızlı route geçişi)
       // hakkı geri ver; bittiyse bir daha oynamasın.
       if (intro && intro.progress() < 1) releaseFlight()
@@ -164,7 +115,12 @@ export default function Hero({ onStart }: { onStart: () => void }) {
         isolation: 'isolate',
       }}
     >
-      <HeroCanvas />
+      {/* Sahne gelene kadar (ya da hiç gelmezse) görünen zemin */}
+      <div aria-hidden="true" style={{
+        position: 'absolute', inset: 0, zIndex: 0,
+        background: 'linear-gradient(165deg, #352D8A 0%, #534AB7 34%, #2B2270 68%, #070616 100%)',
+      }} />
+      {sceneReady && <HeroCanvas />}
 
       <div
         data-fx="stack"
@@ -177,7 +133,6 @@ export default function Hero({ onStart }: { onStart: () => void }) {
         }}
       >
         <div
-          data-fx="eyebrow"
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 8,
             fontSize: 11, letterSpacing: '0.14em', textTransform: 'uppercase',
@@ -206,16 +161,13 @@ export default function Hero({ onStart }: { onStart: () => void }) {
           textShadow: '0 2px 30px rgba(24, 16, 74, 0.35)',
         }}>
           {HEADLINE.map((part, i) => (
-            <span key={i} style={{ display: 'inline-block', overflow: 'hidden', verticalAlign: 'bottom', paddingBottom: '0.16em', marginBottom: '-0.16em' /* Ş kuyruğu kesilmesin */ }}>
-              <span data-fx="word" style={{ display: 'inline-block' }}>
-                {part}
-              </span>
+            <span key={i} style={{ display: 'inline-block' }}>
+              {part}
             </span>
           ))}
         </h1>
 
         <p
-          data-fx="sub"
           style={{
             fontSize: 'clamp(15px, 2.1vw, 19px)',
             lineHeight: 1.55,
@@ -231,7 +183,7 @@ export default function Hero({ onStart }: { onStart: () => void }) {
           </span>
         </p>
 
-        <div data-fx="cta">
+        <div>
           <button
             onClick={onStart}
             className="hero-cta"
@@ -249,7 +201,6 @@ export default function Hero({ onStart }: { onStart: () => void }) {
         </div>
 
         <div
-          data-fx="proof"
           style={{
             display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center',
             marginTop: 30,

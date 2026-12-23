@@ -12,9 +12,9 @@
  * Seçim yapıldığında sahneye kartın vurgu rengiyle bir darbe gönderilir.
  */
 
-import Image from 'next/image'
 import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
 import ResetButton from './ResetButton'
+import AnyButton, { ANY } from './AnyButton'
 
 type Option = {
   value: string; label: string
@@ -35,6 +35,8 @@ type BaseProps = {
   hint?: string
   columns?: number
   accent?: string
+  /** Başlığın sağında "Fark etmez" gösterir; seçilince değer `ANY` olur. */
+  allowAny?: boolean
 }
 
 type SingleProps = BaseProps & {
@@ -50,10 +52,17 @@ type MultipleProps = BaseProps & {
 }
 
 export default function ChoiceGrid(props: SingleProps | MultipleProps) {
-  const { options, label, hint, columns = 3, accent = '#7C5CFF' } = props
-  const minWidth = columns >= 4 ? 104 : 128
+  const { options, label, hint, columns = 3, accent = '#7C5CFF', allowAny = false } = props
+  const minWidth = columns >= 4 ? 100 : 128
   const selectedValues = props.multiple ? props.value : (props.value ? [props.value] : [])
   const hasValue = selectedValues.length > 0
+
+  const isAny = selectedValues.includes(ANY)
+
+  function toggleAny() {
+    if (props.multiple) props.onChange(isAny ? [] : [ANY])
+    else props.onChange(isAny ? null : ANY)
+  }
 
   function reset() {
     if (props.multiple) props.onChange([])
@@ -66,7 +75,7 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
     if (props.multiple) {
       props.onChange(isSelected
         ? props.value.filter(v => v !== value)
-        : [...props.value, value])
+        : [...props.value.filter(v => v !== ANY), value])
     } else {
       props.onChange(isSelected ? null : value)
     }
@@ -84,8 +93,11 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
           letterSpacing: '-0.01em',
         }}>
           {label}
+          {allowAny && hint && <span style={{ fontWeight: 400, color: 'var(--text-low)' }}> · {hint}</span>}
         </span>
-        {hasValue ? (
+        {allowAny ? (
+          <AnyButton active={isAny} onClick={toggleAny} fieldLabel={label} />
+        ) : hasValue ? (
           <ResetButton onClick={reset} label={`${label} seçimini sıfırla`} />
         ) : (
           hint && <span style={{ fontSize: 11, color: 'var(--text-low)', whiteSpace: 'nowrap' }}>{hint}</span>
@@ -142,7 +154,10 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
               >
                 {o.iconNode
                   ?? (o.iconSrc
-                    ? <Image src={o.iconSrc} alt="" width={38} height={38} style={{ objectFit: 'contain' }} />
+                    ? // Düz <img>: 25 KB'lık hazır dosya; görsel dönüştürme servisine
+                    // bağlı kalırsa o aksadığında ikonlar kırık görünüyor.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={o.iconSrc} alt="" width={38} height={38} decoding="async" style={{ objectFit: 'contain' }} />
                     : o.icon)}
               </span>
               <span style={{

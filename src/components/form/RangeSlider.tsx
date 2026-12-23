@@ -10,11 +10,14 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
-import ResetButton from './ResetButton'
+import AnyButton from './AnyButton'
 
 type Props = {
   value: number | null
   onChange: (v: number | null) => void
+  /** "Fark etmez" seçili mi (değer null iken anlamlı). */
+  any: boolean
+  onAnyChange: (any: boolean) => void
   min?: number
   max?: number
   label: string
@@ -26,7 +29,7 @@ type Props = {
 const ACCENT = '#7C5CFF'
 
 export default function RangeSlider({
-  value, onChange, min = 15, max = 45, label, hint, describe,
+  value, onChange, any, onAnyChange, min = 15, max = 45, label, hint, describe,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null)
   const draggingRef = useRef(false)
@@ -84,12 +87,9 @@ export default function RangeSlider({
       }}>
         <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)' }}>
           {label}
+          <span style={{ fontWeight: 400, color: 'var(--text-low)' }}> · {hint ?? 'opsiyonel'}</span>
         </span>
-        {active ? (
-          <ResetButton onClick={() => onChange(null)} label={`${label} seçimini sıfırla`} />
-        ) : (
-          <span style={{ fontSize: 11, color: 'var(--text-low)' }}>{hint ?? 'opsiyonel'}</span>
-        )}
+        <AnyButton active={any} onClick={() => onAnyChange(!any)} fieldLabel={label} />
       </div>
 
       {/* Büyük değer göstergesi — sürüklerken gözün takip ettiği yer */}
@@ -106,7 +106,7 @@ export default function RangeSlider({
           {active ? value : '—'}
         </span>
         <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-mid)' }}>
-          {active ? 'yaşındasın' : 'fark etmez'}
+          {active ? 'yaşındasın' : any ? 'fark etmez' : 'kaydırarak seç'}
         </span>
       </div>
 

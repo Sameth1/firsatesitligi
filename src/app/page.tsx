@@ -1,7 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
-import Image from 'next/image'
-import { supabase } from '@/lib/supabase'
+import { searchOpportunities } from '@/lib/search-opportunities'
 import { Opportunity, MatchParams } from '@/types'
 import OpportunityCard from '@/components/OpportunityCard'
 import EmailCapture from '@/components/EmailCapture'
@@ -19,6 +18,8 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import RangeSlider from '@/components/form/RangeSlider'
 import ChoiceGrid from '@/components/form/ChoiceGrid'
+import ChipSelect from '@/components/form/ChipSelect'
+import AnyButton, { ANY } from '@/components/form/AnyButton'
 
 const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'DE', label: 'Almanya',     language: 'Almanca' },
@@ -43,8 +44,8 @@ const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'JP', label: 'Japonya',     language: 'Japonca' },
 ]
 
-/** Canlı arama bu sürede dönmezse yedek listeye geçilir. */
-const SEARCH_TIMEOUT_MS = 8000
+/** Bütün arama (gevşetmeler dâhil) bu sürede bitmezse yedek listeye geçilir. */
+const SEARCH_TIMEOUT_MS = 4000
 
 // Form bileşenleri için görünüm listeleri. Değerler (value) yukarıdaki
 // listelerle birebir aynı — yalnız sunum katmanı zenginleşiyor,
@@ -86,7 +87,6 @@ const STUDY_LEVEL_OPTIONS = [
   { value: 'master',   label: 'Yüksek Lisans', icon: '📗' },
   { value: 'phd',      label: 'Doktora',       icon: '🔬' },
   { value: 'graduate', label: 'Mezun',         icon: '🎓' },
-  { value: 'any',      label: 'Fark etmez',    icon: '✨' },
 ]
 
 const LANGUAGE_OPTIONS = [
@@ -97,6 +97,7 @@ const LANGUAGE_OPTIONS = [
   { value: 'it', label: 'İtalyanca' },
   { value: 'nl', label: 'Felemenkçe' },
   { value: 'tr', label: 'Türkçe' },
+  { value: 'none', label: 'Yabancı dil bilmiyorum' },
 ]
 
 // Bölüm sözlüğü src/lib/fields.ts'te — ajan (validate_submissions.py) da
@@ -160,7 +161,7 @@ export default function Home() {
   const [age, setAge] = useState('')
   const [studyLevel, setStudyLevel] = useState<string | null>(null)
   const [field, setField] = useState<string | null>(null)
-  const [language, setLanguage] = useState<string | null>(null)
+  const [languages, setLanguages] = useState<string[]>([])
 
   const formRef = useRef<HTMLElement>(null)
   const prevStepRef = useRef<Step | null>(null)
@@ -232,10 +233,13 @@ export default function Home() {
 
   // İlerleme göstergesi: kaç anlamlı alan dolduruldu?
   const filledFlags = [
-    category, countries.length ? countries : null, age === '' ? null : age, studyLevel, field, language,
+    category, countries.length ? countries : null, age === '' ? null : age, studyLevel, field,
+    languages.length ? languages : null,
   ]
-  const activeFilterCount = filledFlags.filter(Boolean).length
-  const progress = Math.round((activeFilterCount / filledFlags.length) * 100)
+  const filledCount = filledFlags.filter(Boolean).length
+  // "Fark etmez" cevap sayılır ama eleme yapmaz.
+  const activeFilterCount = filledFlags.filter(v => v && ![v].flat().includes(ANY)).length
+  const progress = Math.round((filledCount / filledFlags.length) * 100)
 
   // Yedek liste aramadan ÖNCE belleğe alınır. Yalnız hata anında çekilseydi,
   // ağ koptuğunda ya da yeni yayın eski dosyayı kaldırdığında o da gelmez,
@@ -252,26 +256,27 @@ export default function Home() {
     setSearchError(null)
     pulseScene({ color: hexToRgb01('#2BE0C8'), strength: 1.2 })
 
+    // "Fark etmez" ile boş bırakmak aramada aynı şey: o alan eleme yapmaz.
+    const chosen = (v: string | null) => (v && v !== ANY ? v : null)
+    const hostCountries = countries.filter(c => c !== ANY)
+    // Yabancı dil bilmeyen yalnız Türkçe isteyen ya da dil şartı olmayanları görür.
+    const knownLanguages = languages.filter(l => l !== ANY).map(l => (l === 'none' ? 'tr' : l))
+
     const baseParams: MatchParams = {
       p_host_country:  null,             // run() her seçili ülke için doldurur
-      p_category_slug: category || null,
-      p_citizenship:   citizenship || 'TR',
-      p_age:           age ? parseInt(age) : null,
-      p_study_level:   (studyLevel && studyLevel !== 'any') ? studyLevel : null,
+      p_category_slug: chosen(category),
+      p_citizenship:   chosen(citizenship),
+      p_age:           chosen(age) ? parseInt(age) : null,
+      p_study_level:   chosen(studyLevel),
       p_highest_edu:   null,
-      p_field:         field || null,
-      p_language:      language,
+      p_field:         chosen(field),
+      p_language:      knownLanguages.join(',') || null,
     }
 
+    const signal = AbortSignal.timeout(SEARCH_TIMEOUT_MS)
     const fetchLive = async (p: MatchParams) => {
       try {
-        const res = await supabase
-          .rpc('match_opportunities', p)
-          .abortSignal(AbortSignal.timeout(SEARCH_TIMEOUT_MS))
-        if (res.error) {
-          return { ok: false as const, error: res.error.message, rows: [] as Opportunity[] }
-        }
-        const rows = ((res.data as Opportunity[]) ?? []).filter(opp => {
+        const rows = (await searchOpportunities(p, signal)).filter(opp => {
           if (opp.application_route_status === 'verified') {
             return Boolean(opp.official_url) && Boolean(opp.application_url_verified_at)
           }
@@ -286,6 +291,10 @@ export default function Home() {
 
     // Canlı arama bir kez düşerse bu aramanın kalanı yedek listeden yapılır;
     // iki kaynak aynı sonuç ekranında karışmaz.
+    const loadFallback = () => Promise.race([
+      import('@/lib/verified-fallback'),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Yedek liste gelmedi.')), 5000)),
+    ])
     let fallback: typeof import('@/lib/verified-fallback') | null = null
     const fetchOne = async (p: MatchParams) => (
       fallback ? { ok: true as const, rows: fallback.matchFallback(p) } : fetchLive(p)
@@ -294,11 +303,11 @@ export default function Home() {
     // Ülke seçilmediyse tek arama (bütün ülkeler); seçildiyse her ülke için
     // bir arama, sonuçlar birleşik. Gevşetme aşağıda ülkeye hiç dokunmaz.
     const run = async (p: MatchParams) => {
-      if (countries.length <= 1) {
-        return fetchOne({ ...p, p_host_country: countries[0] ?? null })
+      if (hostCountries.length <= 1) {
+        return fetchOne({ ...p, p_host_country: hostCountries[0] ?? null })
       }
       const parts = await Promise.all(
-        countries.map(code => fetchOne({ ...p, p_host_country: code })),
+        hostCountries.map(code => fetchOne({ ...p, p_host_country: code })),
       )
       const failed = parts.find(part => !part.ok)
       if (failed) return failed
@@ -330,7 +339,7 @@ export default function Home() {
     if (!res.ok) {
       console.error('match_opportunities:', res.error)
       try {
-        fallback = await import('@/lib/verified-fallback')
+        fallback = await loadFallback()
         res = await run(params)
       } catch {
         // Yedek liste de yüklenemedi (ör. çevrimdışı): aşağıda hata gösterilir.
@@ -350,8 +359,10 @@ export default function Home() {
       ;(params as Record<string, unknown>)[f.key as string] = null
       relaxed.push(f.label)
       const next = await run(params)
-      if (!next.ok) break   // gevşetme isteğe bağlı; ilk aramanın sonucu (0) geçerli
-      res = next
+      if (next.ok) { res = next; continue }
+      // Süre gevşetme sırasında dolduysa aynı soru yedek listeye sorulur.
+      try { fallback = await loadFallback() } catch { break }
+      res = await run(params)
     }
 
     setResults(res.rows)
@@ -360,7 +371,9 @@ export default function Home() {
     setActiveCategory(null)
     // `country` ilk seçim: öneri formu tek ev sahibi ülkeyi önceden dolduruyor.
     setSearchSnapshot({
-      country: countries[0] ?? null, countries, category, citizenship, studyLevel, field, language,
+      country: hostCountries[0] ?? null, countries: hostCountries,
+      category: chosen(category), citizenship: chosen(citizenship),
+      studyLevel: chosen(studyLevel), field: chosen(field), languages: knownLanguages,
     })
     setStep('results')
     setLoading(false)
@@ -419,7 +432,7 @@ export default function Home() {
             vatandaşlık ve yaş asla gevşemez.
           </p>
 
-          <ProgressMeter progress={progress} filled={activeFilterCount} total={filledFlags.length} />
+          <ProgressMeter progress={progress} filled={filledCount} total={filledFlags.length} />
         </div>
 
         {searchError && (
@@ -460,6 +473,7 @@ export default function Home() {
               onChange={setCategory}
               columns={6}
               accent="#7C5CFF"
+              allowAny
             />
           </div>
         </section>
@@ -479,19 +493,19 @@ export default function Home() {
             <div style={{ display: 'grid', gap: 30 }}>
               <RangeSlider
                 label="Yaşın"
-                value={age === '' ? null : Number(age)}
+                value={age === '' || age === ANY ? null : Number(age)}
+                any={age === ANY}
+                onAnyChange={any => setAge(any ? ANY : '')}
                 onChange={v => setAge(v === null ? '' : String(v))}
                 describe={ageBlurb}
               />
 
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)', marginBottom: 10 }}>
-                  Bölümün <span style={{ fontWeight: 400, color: 'var(--text-low)' }}>· opsiyonel</span>
-                </div>
+                <FieldTitle label="Bölümün" hint="opsiyonel" any={field === ANY} onAny={() => setField(field === ANY ? null : ANY)} />
                 <Picker
                   placeholder="Bölüm seç"
-                  value={field}
-                  valueLabel={field ? fieldLabel(field) : null}
+                  value={field === ANY ? null : field}
+                  valueLabel={field && field !== ANY ? fieldLabel(field) : null}
                   options={FIELDS.map(f => ({ value: f.value, label: f.label, group: f.group }))}
                   onChange={setField}
                   emptyHint="Sonuç yok"
@@ -499,27 +513,22 @@ export default function Home() {
               </div>
 
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)', marginBottom: 10 }}>
-                  Bildiğin dil <span style={{ fontWeight: 400, color: 'var(--text-low)' }}>· opsiyonel</span>
-                </div>
-                <Picker
-                  placeholder="Dil seç"
-                  value={language}
-                  valueLabel={LANGUAGE_OPTIONS.find(item => item.value === language)?.label ?? null}
+                <FieldTitle label="Bildiğin diller" hint="birden çok seçebilirsin" any={languages.includes(ANY)} onAny={() => setLanguages(languages.includes(ANY) ? [] : [ANY])} />
+                <ChipSelect
+                  label="Bildiğin diller"
                   options={LANGUAGE_OPTIONS}
-                  onChange={setLanguage}
-                  emptyHint="Dil bulunamadı"
+                  value={languages}
+                  onChange={setLanguages}
+                  exclusive={[ANY, 'none']}
                 />
               </div>
 
               <div>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)', marginBottom: 10 }}>
-                  Vatandaşlığın
-                </div>
+                <FieldTitle label="Vatandaşlığın" any={citizenship === ANY} onAny={() => setCitizenship(citizenship === ANY ? 'TR' : ANY)} />
                 <Picker
                   placeholder="Ülke seç"
-                  value={citizenship}
-                  valueLabel={citizenship ? countryNameTr(citizenship) : null}
+                  value={citizenship === ANY ? null : citizenship}
+                  valueLabel={citizenship === ANY ? null : countryNameTr(citizenship)}
                   options={CITIZENSHIP_OPTIONS}
                   onChange={v => setCitizenship(v ?? 'TR')}
                   renderIcon={code => <Flag code={code} size={20} />}
@@ -527,6 +536,11 @@ export default function Home() {
                   searchPlaceholder="Ülke ara…"
                   emptyHint="Ülke bulunamadı"
                 />
+                {citizenship === ANY && (
+                  <div style={{ fontSize: 11.5, color: 'var(--text-low)', marginTop: 8, lineHeight: 1.5 }}>
+                    Vatandaşlığın yüzünden başvuramayacağın fırsatlar da listelenebilir.
+                  </div>
+                )}
               </div>
             </div>
           </section>
@@ -542,7 +556,7 @@ export default function Home() {
                   hint="opsiyonel · birden çok seçebilirsin"
                   options={[
                     ...COUNTRY_OPTIONS,
-                    ...countries.filter(code => !TILE_COUNTRY_CODES.has(code)).map(code => ({
+                    ...countries.filter(code => code !== ANY && !TILE_COUNTRY_CODES.has(code)).map(code => ({
                       value: code,
                       label: countryNameTr(code),
                       iconNode: <Flag code={code} size={28} />,
@@ -552,6 +566,7 @@ export default function Home() {
                   onChange={setCountries}
                   columns={4}
                   accent="#9B6BFF"
+                  allowAny
                 />
                 <div style={{ marginTop: 10 }}>
                   <Picker
@@ -561,7 +576,7 @@ export default function Home() {
                     options={ALL_COUNTRIES
                       .filter(c => !TILE_COUNTRY_CODES.has(c.code) && !countries.includes(c.code))
                       .map(c => ({ value: c.code, label: c.nameTr }))}
-                    onChange={code => { if (code) setCountries(prev => [...prev, code]) }}
+                    onChange={code => { if (code) setCountries(prev => [...prev.filter(c => c !== ANY), code]) }}
                     renderIcon={code => <Flag code={code} size={20} />}
                     searchPlaceholder="Ülke ara…"
                     emptyHint="Ülke bulunamadı"
@@ -578,8 +593,9 @@ export default function Home() {
                 options={STUDY_LEVEL_OPTIONS}
                 value={studyLevel}
                 onChange={setStudyLevel}
-                columns={4}
+                columns={5}
                 accent="#FF5FA2"
+                allowAny
               />
             </div>
           </section>
@@ -664,7 +680,7 @@ export default function Home() {
           >
             <strong>Canlı listeye şu an ulaşamıyoruz.</strong>{' '}
             Bunun yerine {formatDateTr(fallbackDate)} tarihinde kontrol ettiğimiz
-            daha kısa listeyi gösteriyoruz.
+            listeyi gösteriyoruz.
           </div>
         )}
 
@@ -717,14 +733,14 @@ export default function Home() {
           display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
           fontSize: 12.5, color: 'var(--text-low)', marginBottom: 20,
         }}>
-          {countries.map((code, i) => (
+          {countries.filter(code => code !== ANY).map((code, i) => (
             <span key={code} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {i > 0 && <span aria-hidden="true">·</span>}
               <Flag code={code} size={16} />
               {countryNameTr(code)}
             </span>
           ))}
-          {category && <span>· {CATEGORIES.find(c => c.slug === category)?.label}</span>}
+          {category && category !== ANY && <span>· {CATEGORIES.find(c => c.slug === category)?.label}</span>}
         </div>
 
         {/* Filter chips */}
@@ -876,6 +892,23 @@ function ProgressMeter({ progress, filled, total }: {
           {filled}/{total} alan dolu · hepsi opsiyonel
         </div>
       </div>
+    </div>
+  )
+}
+
+function FieldTitle({ label, hint, any, onAny }: {
+  label: string; hint?: string; any: boolean; onAny: () => void
+}) {
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      gap: 12, marginBottom: 10,
+    }}>
+      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)' }}>
+        {label}
+        {hint && <span style={{ fontWeight: 400, color: 'var(--text-low)' }}> · {hint}</span>}
+      </span>
+      <AnyButton active={any} onClick={onAny} fieldLabel={label} />
     </div>
   )
 }
@@ -1130,7 +1163,8 @@ function FilterChip({ label, active, onClick, iconSrc, accent = '#7C5CFF' }: {
       }}
     >
       {iconSrc && (
-        <Image src={iconSrc} alt="" width={18} height={18} style={{ objectFit: 'contain' }} />
+        // eslint-disable-next-line @next/next/no-img-element -- bkz. ChoiceGrid
+        <img src={iconSrc} alt="" width={18} height={18} style={{ objectFit: 'contain' }} />
       )}
       {label}
     </button>

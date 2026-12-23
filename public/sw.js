@@ -21,7 +21,7 @@
  *    kullanıcıyı kilitli bırakmadan kurtarabilsin diye.
  */
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = `fe-shell-${VERSION}`;
 const ASSET_CACHE = `fe-assets-${VERSION}`;
 const OFFLINE_URL = '/offline';
