@@ -3,6 +3,7 @@ import { useState, useEffect, use } from 'react'
 import { supabase } from '@/lib/supabase'
 import RejectComposer from '../../reject-composer'
 import { FIELDS } from '@/lib/fields'
+import { CATEGORIES } from '@/lib/categories'
 
 const FIELD_SLUGS = new Set(FIELDS.map(f => f.value))
 
@@ -12,15 +13,6 @@ function unknownFieldSlugs(raw: string): string[] {
     .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
     .filter(s => s !== 'all' && !FIELD_SLUGS.has(s))
 }
-
-const CATEGORIES = [
-  { slug: 'scholarship',   label: 'Burs' },
-  { slug: 'volunteering',  label: 'Gönüllülük' },
-  { slug: 'youth_project', label: 'Gençlik Projesi' },
-  { slug: 'internship',    label: 'Staj' },
-  { slug: 'summer_school', label: 'Yaz Okulu' },
-  { slug: 'exchange',      label: 'Değişim' },
-]
 
 const FUNDING_TYPES = [
   { value: 'full',    label: 'Tam Burs' },

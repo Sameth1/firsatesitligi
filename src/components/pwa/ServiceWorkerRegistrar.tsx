@@ -17,16 +17,30 @@ export default function ServiceWorkerRegistrar() {
     // bir önbellek hata ayıklamayı zorlaştırır.
     if (process.env.NODE_ENV !== 'production') return
 
+    let registration: ServiceWorkerRegistration | undefined
     const onLoad = () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Sessiz: kayıt olmazsa site SW'siz çalışır, kullanıcıya söylenecek
-        // bir şey yok.
-      })
+      // updateViaCache 'none': sw.js tarayıcı önbelleğinden okunmasın, yeni
+      // sürüm hemen görülsün.
+      navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+        .then(r => { registration = r })
+        .catch(() => {
+          // Sessiz: kayıt olmazsa site SW'siz çalışır, kullanıcıya söylenecek
+          // bir şey yok.
+        })
     }
+    // Günlerce açık kalan sekme / yüklü uygulama yeni sürümü ancak böyle fark
+    // eder: tarayıcı kendiliğinden yalnız sayfa gezinmesinde bakıyor.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') registration?.update().catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', onVisible)
 
     if (document.readyState === 'complete') onLoad()
     else window.addEventListener('load', onLoad)
-    return () => window.removeEventListener('load', onLoad)
+    return () => {
+      window.removeEventListener('load', onLoad)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
   }, [])
 
   return null

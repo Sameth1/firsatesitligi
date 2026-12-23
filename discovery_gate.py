@@ -22,13 +22,22 @@ Son tarih ve doğrudan başvuru adımı BURADA ELENMİYOR, ajana bırakılıyor:
 
 import re
 from datetime import date, timedelta
+from pathlib import Path
 from urllib.parse import urlparse
 
 
-VALID_CATEGORIES = {
-    "scholarship", "volunteering", "youth_project",
-    "internship", "summer_school", "exchange",
-}
+CATEGORIES_TS = Path(__file__).resolve().parent / "src/lib/categories.ts"
+
+
+def load_category_slugs():
+    """Tür slug'larını sitenin kullandığı src/lib/categories.ts'ten okur."""
+    slugs = re.findall(r"slug:\s*'([a-z_]+)'", CATEGORIES_TS.read_text(encoding="utf-8"))
+    if len(slugs) < 6:
+        raise RuntimeError(f"{CATEGORIES_TS} okundu ama yalnız {len(slugs)} tür bulundu")
+    return set(slugs)
+
+
+VALID_CATEGORIES = load_category_slugs()
 VALID_FUNDING = {"full", "partial", "free", "stipend"}
 
 # Yalnız çevrim içi etkinlik yurt dışı fırsatı değildir (platformun konusu

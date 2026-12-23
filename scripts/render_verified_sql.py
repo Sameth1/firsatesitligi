@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""src/data/verified-opportunities.json → docs/sql/130 içindeki kayıt bloğu.
+"""src/data/verified-opportunities.json → docs/sql/131 içindeki kayıt bloğu.
 
 Sitenin yedek listesi ile veritabanına eklenecek kayıtlar tek dosyadan gelir.
 JSON değişince çalıştır:  python3 scripts/render_verified_sql.py
+130 eski hâliyle duruyor; listenin tamamı 131'de.
 Eşit olup olmadığını tests/test_verified_opportunities.py denetler.
 """
 import json
@@ -10,7 +11,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DATA = ROOT / "src/data/verified-opportunities.json"
-SQL = ROOT / "docs/sql/130_verified_refresh_2026_12_22.sql"
+SQL = ROOT / "docs/sql/131_more_categories_and_opportunities.sql"
 BEGIN = "-- <kayitlar> (scripts/render_verified_sql.py üretir; elle düzenleme)"
 END = "-- </kayitlar>"
 

@@ -5,12 +5,12 @@ Son güncelleme: 22 Aralık 2026
 ## 22 Aralık 2026 — yeni veritabanı
 
 - Eski Supabase projesine (`hxwhelhcrynqatadijxz`) erişilemiyor. Yerine boş bir proje kuruldu: `xhwwfkosopijlkssqirp` (Frankfurt, ücretsiz plan).
-- Kurulum: `000_fresh_install.sql` + `130_verified_refresh_2026_12_22.sql`. Eski kayıtlar, öneriler, aboneler ve ajan hafızası taşınmadı.
+- Kurulum: `000_fresh_install.sql` + `130_verified_refresh_2026_12_22.sql` + `131_more_categories_and_opportunities.sql` (12 fırsat türü, 113 kayıt). Eski kayıtlar, öneriler, aboneler ve ajan hafızası taşınmadı.
 - Aşağıdaki bölümlerde geçen canlı sayılar ve "henüz uygulanmadı" notları **eski** projeye aittir.
-- Kalan işler ve adımları: [DUET_GOREV.md](DUET_GOREV.md).
-- Elle yapılacaklar: yeni projenin gizli anahtarı Vercel'e (`SUPABASE_SERVICE_ROLE_KEY`) ve GitHub'a (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`) girilmeli. O zamana kadar öneri ve e-posta formları ile taramalar çalışmaz.
-- Admin girişi için Auth'ta kullanıcı, `admins` tablosunda satır ve Auth → URL Configuration'da site adresi gerekir.
-- GitHub görevlerinden `opportunity-discovery` açık, diğer üçü `disabled_inactivity` durumunda; secret'lar girilince elle açılmalı.
+- Kalan işler: [DUET_GOREV.md](DUET_GOREV.md). Gizli anahtarlar Vercel'e ve GitHub'a girildi; formlar ve taramalar çalışıyor.
+- Fırsat türleri tek yerde: `src/lib/categories.ts` (site ve Python ajanları buradan okur). Yeni tür için ikon ve `categories` satırı da gerekir.
+- `public/sw.js` içindeki `VERSION` artırılınca açık kalmış eski sekmeler bir kez kendiliğinden yenilenir.
+- Yeni admin: Auth'ta kullanıcı + `admins` tablosunda satır.
 - Canlı arama düşerse site `src/data/verified-opportunities.json` listesine geçer ve bunu söyler. Eşleştirme kuralı `src/lib/verified-fallback.ts` içinde ve migration 128 ile aynı. JSON değişirse `python3 scripts/render_verified_sql.py` çalıştırılmalı.
 - `/api/health` günde bir kez veritabanına sorgu atar (Vercel Cron); ücretsiz proje durdurulmasın diye.
 

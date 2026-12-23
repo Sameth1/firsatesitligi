@@ -40,6 +40,7 @@ from dotenv import load_dotenv
 from scrapling.fetchers import Fetcher, StealthyFetcher
 
 from application_links import resolve_application_route
+from discovery_gate import VALID_CATEGORIES
 
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -55,10 +56,6 @@ STEALTH_TIMEOUT_MS = 60_000
 MIN_BODY_CHARS = 200          # bundan azı çıkarsa içerik JS ile geliyor sayılır
 BLOCKED_STATUSES = {403, 429, 503}
 
-VALID_CATEGORIES = {
-    "scholarship", "volunteering", "youth_project",
-    "internship", "summer_school", "exchange",
-}
 
 VALID_FUNDING = {"full", "partial", "free", "stipend"}
 

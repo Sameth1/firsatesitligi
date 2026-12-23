@@ -2,15 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { COUNTRIES, countryNameTr } from '@/lib/countries'
 import Flag from '@/components/Flag'
-
-const CATEGORIES = [
-  { slug: 'scholarship',   label: 'Burs' },
-  { slug: 'volunteering',  label: 'Gönüllülük' },
-  { slug: 'youth_project', label: 'Gençlik Projesi' },
-  { slug: 'internship',    label: 'Staj' },
-  { slug: 'summer_school', label: 'Yaz Okulu' },
-  { slug: 'exchange',      label: 'Değişim' },
-]
+import { CATEGORIES } from '@/lib/categories'
 
 const FUNDING_TYPES = [
   { value: 'full',    label: 'Tam Burs' },

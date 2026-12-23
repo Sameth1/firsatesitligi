@@ -4,7 +4,7 @@
 -- Boş bir Supabase projesinde bir kez çalıştırılır; 001–129'un son hâlidir.
 -- İlk 001–003 dosyaları repoya hiç girmediği için temel tablolar sonraki
 -- geçişlerden ve uygulama kodundan çıkarıldı. Ardından fırsat kayıtları için
--- 130 çalıştırılır. Var olan veritabanında ÇALIŞTIRMA.
+-- 131 çalıştırılır. Var olan veritabanında ÇALIŞTIRMA.
 -- begin/commit yok: `psql -1 -f` ile ya da SQL Editor'da tek seferde çalıştır.
 -- ============================================================
 
@@ -1672,3 +1672,5 @@ INSERT INTO public.categories (slug, label_tr, label_en, color) VALUES
   ('internship',    'Staj',            'Internship',    '#5C9EFF'),
   ('summer_school', 'Yaz Okulu',       'Summer School', '#FFB547'),
   ('exchange',      'Değişim',         'Exchange',      '#2BE0C8');
+-- Diğer altı tür (araştırma, yarışma, girişimcilik, konferans, fellowship,
+-- sanatçı konukluğu) 131'de ekleniyor.

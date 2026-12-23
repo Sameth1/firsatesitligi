@@ -1,12 +1,13 @@
 import type { MatchParams, Opportunity } from '@/types'
 import data from '@/data/verified-opportunities.json'
+import { CATEGORY_LABELS } from '@/lib/categories'
 import { CATEGORY_ACCENT } from '@/lib/category-assets'
 
 /**
  * Canlı veritabanı cevap vermediğinde kullanılan yedek liste.
  *
  * Kayıtlar resmî sayfalarından elle kontrol edildi (`checked_on`). Aynı dosya
- * docs/sql/130'un da kaynağı; ikisini scripts/render_verified_sql.py eşitler.
+ * docs/sql/131'in da kaynağı; ikisini scripts/render_verified_sql.py eşitler.
  * Eşleştirme kuralı docs/sql/128 ile birebir aynı olmak zorunda: kural orada
  * değişirse burada da değişmeli.
  */
@@ -14,15 +15,6 @@ import { CATEGORY_ACCENT } from '@/lib/category-assets'
 type Entry = (typeof data)['opportunities'][number]
 
 export const FALLBACK_CHECKED_ON: string = data.checked_on
-
-const CATEGORY_LABELS: Record<string, string> = {
-  scholarship: 'Burs',
-  volunteering: 'Gönüllülük',
-  youth_project: 'Gençlik Projesi',
-  internship: 'Staj',
-  summer_school: 'Yaz Okulu',
-  exchange: 'Değişim',
-}
 
 /** Türkiye takvimine göre bugün (YYYY-MM-DD). */
 function todayInTurkey(): string {

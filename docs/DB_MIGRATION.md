@@ -6,10 +6,10 @@ Boş bir Supabase projesinde yalnız iki dosya, bu sırayla:
 
 ```
 000_fresh_install.sql                → Şema, RLS, yetkiler, kategoriler (001–129'un son hâli)
-130_verified_refresh_2026_12_22.sql  → Kontrol edilmiş 50 fırsat
+131_more_categories_and_opportunities.sql → 6 ek fırsat türü + kontrol edilmiş 113 fırsat
 ```
 
-Bundan sonraki geçişler (131+) bunun üstüne çalıştırılır.
+131, 130'daki 50 kaydı da içerir; 130'u ayrıca çalıştırmak gerekmez. Bundan sonraki geçişler (132+) bunun üstüne çalıştırılır.
 
 ## Eski Çalıştırma Sırası (tarihsel; 001–003 repoda yok)
 

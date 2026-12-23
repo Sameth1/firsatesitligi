@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { CATEGORY_SLUGS } from '@/lib/categories'
 import { assertPublicHttpUrl } from '@/lib/url-safety'
 
 /**
@@ -18,10 +19,6 @@ import { assertPublicHttpUrl } from '@/lib/url-safety'
 // Bu route istek başlıklarını okuyor; statik olarak önceden üretilemez.
 export const dynamic = 'force-dynamic'
 
-const VALID_CATEGORIES = new Set([
-  'scholarship', 'volunteering', 'youth_project',
-  'internship', 'summer_school', 'exchange',
-])
 const VALID_FUNDING_TYPES = new Set(['full', 'partial', 'free', 'stipend'])
 
 function optionalText(value: unknown): string | null {
@@ -87,7 +84,7 @@ export async function POST(req: Request) {
   if (title.length > 240 || rawUrl.length > 2_048) {
     return NextResponse.json({ error: 'Başlık veya bağlantı çok uzun.' }, { status: 400 })
   }
-  if (!VALID_CATEGORIES.has(categorySlug)) {
+  if (!CATEGORY_SLUGS.has(categorySlug)) {
     return NextResponse.json({ error: 'Geçersiz kategori.' }, { status: 400 })
   }
   // Mevcut SSRF önlemini yeniden kullan: yerel/özel ağ adresleri engellenir.
