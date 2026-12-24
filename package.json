@@ -52,6 +52,7 @@
     "db:129": "npx supabase db query --linked -f docs/sql/129_agent_policy_silence_guided_rolling.sql",
     "db:130": "npx supabase db query --linked -f docs/sql/130_verified_refresh_2026_12_22.sql",
     "db:131": "npx supabase db query --linked -f docs/sql/131_more_categories_and_opportunities.sql",
+    "db:132": "npx supabase db query --linked -f docs/sql/132_multi_language_and_any_citizenship.sql",
     "db:insert-programs": "node scripts/insert_programs.js"
   },
   "dependencies": {

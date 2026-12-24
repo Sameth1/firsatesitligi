@@ -807,7 +807,8 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
     -- ── KATI ────────────────────────────────────────────────────
     and (p_host_country is null or p_host_country = any(oc.host_countries))
     and (p_category_slug is null or oc.category_slug = p_category_slug)
-    and (oc.eligible_citizenships is null
+    and (p_citizenship is null
+      or oc.eligible_citizenships is null
       or oc.eligible_citizenships = '{}'
       or 'all' = any(oc.eligible_citizenships)
       or p_citizenship = any(oc.eligible_citizenships))
@@ -832,7 +833,7 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
     and (p_language is null
       or opp.required_languages is null or opp.required_languages = '{}'
       or 'all' = any(opp.required_languages)
-      or lower(p_language) = any(opp.required_languages))
+      or opp.required_languages && string_to_array(lower(p_language), ','))
 
     and (oc.deadline is null or oc.deadline >= current_date)
   order by oc.is_featured desc,

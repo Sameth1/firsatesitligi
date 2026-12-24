@@ -54,7 +54,7 @@ export function releaseFlight() {
 /**
  * WebGL katmanı dinamik import edildiği için Hero'nun effect'inden sonra hazır
  * olabilir. Timeline'ı sahne hazır olana kadar bekletmek, uçuşun ilk karelerinin
- * kaçırılmasını önler. Hero yine de kısa bir timeout ile kendini kurtarır.
+ * kaçırılmasını önler. Sahne hiç gelmezse uçuş oynamaz; metin zaten görünür.
  */
 let sceneReady = false
 const readyWaiters = new Set<() => void>()

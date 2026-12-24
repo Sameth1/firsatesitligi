@@ -48,11 +48,13 @@ export type Opportunity = {
 export type MatchParams = {
   p_host_country?: string | null
   p_category_slug?: string | null
-  p_citizenship?: string
+  /** null: vatandaşlık şartına bakılmaz */
+  p_citizenship?: string | null
   p_age?: number | null
   p_study_level?: string | null
   p_highest_edu?: string | null
   p_field?: string | null
+  /** virgülle ayrılmış dil kodları ("en,de"); biri uyuyorsa eşleşir */
   p_language?: string | null
 }
 
