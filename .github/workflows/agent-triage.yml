@@ -33,7 +33,7 @@ jobs:
   triage:
     name: Run Agent Triage & Human Revision
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
 
     steps:
       - name: Checkout Code
@@ -73,7 +73,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          # İş 30 dakikada öldürülür; 22 dakikadan sonra yeni kayda başlanmaz,
+          # İş 40 dakikada öldürülür; 22 dakikadan sonra yeni kayda başlanmaz,
           # kalanlar 4 saat sonraki çalışmaya kalır (koşu kırmızıya dönmez).
           AGENT_TIME_BUDGET_MIN: '22'
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
@@ -106,3 +106,13 @@ jobs:
           fi
 
           python validate_submissions.py "${ARGS[@]}"
+
+      # Yeni yayına giren kayıtlar İngilizce gelir; karttaki ve fırsat
+      # sayfasındaki Türkçe özet burada yazılır. Yalnız boş alanlar dolar.
+      - name: Write Turkish summaries
+        if: ${{ !cancelled() && !inputs.dry_run }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: python backfill_summary_tr.py --apply --limit 60

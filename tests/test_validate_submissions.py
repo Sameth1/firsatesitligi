@@ -1427,6 +1427,35 @@ class ModelFallbackTests(unittest.TestCase):
         self.assertEqual(res.status_code, 500)
         self.assertEqual(post.call_count, 1)
 
+    @patch("validate_submissions.requests.get")
+    @patch("validate_submissions._post_chat_once")
+    def test_all_configured_models_gone_uses_provider_list(self, post, get):
+        # Aralık 2026: birincil ve üç yedek model birden kaldırılmıştı.
+        gone = self.response(410, "gone")
+        post.side_effect = [gone] * len(validator.LLM_MODELS) + [self.response(200)]
+        get.return_value.json.return_value = {"data": [{"id": i} for i in (
+            "nvidia/nemotron-9-embed-200b", "nvidia/nemotron-9-lite-8b",
+            "nvidia/nemotron-9.5-bolt-e4b", "acme/unknown-400b",
+            "z-ai/glm-9-air", "nvidia/nemotron-9-super-120b-a12b", validator.LLM_MODELS[0])]}
+
+        res = validator.post_chat([{"role": "user", "content": "x"}])
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(validator.active_llm_model(), "nvidia/nemotron-9-super-120b-a12b")
+        self.assertEqual(validator.discover_models(set(validator.LLM_MODELS)),
+                         ["nvidia/nemotron-9-super-120b-a12b", "z-ai/glm-9-air"])
+
+    @patch("validate_submissions.discover_models", return_value=[])
+    @patch("validate_submissions._post_chat_once")
+    def test_nothing_available_returns_last_error_and_stops(self, post, discover):
+        post.return_value = self.response(410, "gone")
+
+        res = validator.post_chat([{"role": "user", "content": "x"}])
+
+        self.assertEqual(res.status_code, 410)
+        self.assertEqual(post.call_count, len(validator.LLM_MODELS))
+        discover.assert_called_once()
+
     def test_retired_model_is_not_the_default(self):
         self.assertNotIn("nvidia/nemotron-3-super-120b-a12b", validator.LLM_MODELS)
 

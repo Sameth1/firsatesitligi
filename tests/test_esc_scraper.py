@@ -91,7 +91,7 @@ class SyncTests(unittest.TestCase):
 class RecordTests(unittest.TestCase):
     def test_record_points_to_the_official_placement_page(self):
         record = esc.build_record(opportunity())
-        url = "https://youth.europa.eu/solidarity/placement/41835_en"
+        url = "https://youth.europa.eu/solidarity/opportunity/41835_en"
         self.assertEqual((record["url"], record["details_url"], record["source_url"]),
                          (url, url, url))
         self.assertEqual(record["category_slug"], "volunteering")
