@@ -68,6 +68,45 @@ jobs:
           fi
           python esc_scraper.py --sync "${ARGS[@]}"
 
+      - name: Run Agent Triage
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          # İş 40 dakikada öldürülür; 22 dakikadan sonra yeni kayda başlanmaz,
+          # kalanlar 4 saat sonraki çalışmaya kalır (koşu kırmızıya dönmez).
+          AGENT_TIME_BUDGET_MIN: '22'
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_RECHECK: ${{ inputs.recheck }}
+          INPUT_LIMIT: ${{ inputs.limit }}
+        run: |
+          ARGS=()
+          if [ "$INPUT_DRY_RUN" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          if [ "$INPUT_RECHECK" = "true" ]; then
+            ARGS+=(--recheck)
+          fi
+          # Günde bir zamanlanmış koşu (12:00 UTC dilimi) insana bırakılmış
+          # kayıtları da yeniden denetler: ajan kuralı düzeldiğinde ya da
+          # sayfa güncellendiğinde bekleyen kayıt kendiliğinden yayına girer.
+          # Yeni kayıtlar yine önce işlenir.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [[ "$(date -u +%H)" =~ ^1[23]$ ]]; then
+            ARGS+=(--recheck)
+          fi
+
+          LIMIT="${INPUT_LIMIT:-50}"
+          if [ "$LIMIT" = "0" ] || [ "$LIMIT" = "all" ]; then
+            :
+          elif [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]]; then
+            ARGS+=(--limit "$LIMIT")
+          else
+            echo "Geçersiz limit: $LIMIT" >&2
+            exit 2
+          fi
+
+          python validate_submissions.py "${ARGS[@]}"
+
       # Yeni yayına giren kayıtlar İngilizce gelir; karttaki ve fırsat
       # sayfasındaki Türkçe özet burada yazılır. Yalnız boş alanlar dolar.
       - name: Write Turkish summaries
@@ -76,15 +115,4 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-        run: |
-          python - <<'P'
-          import requests,os
-          for m in sorted(x['id'] for x in requests.get('https://integrate.api.nvidia.com/v1/models',headers={'Authorization':'Bearer '+os.environ['NVIDIA_API_KEY']}).json()['data']): print('MODEL',m)
-          P
-          python - <<'P' &
-          P
-          for m in moonshotai/kimi-k3.1-pro z-ai/glm-5.3-flash nvidia/nemotron-3-ultra-550b-a55b qwen/qwen4-35b-a3b; do
-            SUMMARY_LLM_MODEL=$m timeout 400 python backfill_summary_tr.py --force --limit 4 > out_$(basename $m).txt 2>&1 &
-          done
-          wait
-          for f in out_*.txt; do echo "##### $f"; cat $f; done
+        run: python backfill_summary_tr.py --apply --limit 60

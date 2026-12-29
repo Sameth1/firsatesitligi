@@ -53,7 +53,7 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 H = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 
 # Özet, denetimden farklı olarak iyi Türkçe ister; denetim modeli zayıf yazıyor.
-SUMMARY_MODEL = os.getenv("SUMMARY_LLM_MODEL") or None
+SUMMARY_MODEL = os.getenv("SUMMARY_LLM_MODEL") or "z-ai/glm-5.3-flash"
 
 FETCH_LIMIT = 1000          # DB'den çekilen aktif kayıt tavanı
 SUMMARY_MAX_CHARS = 600     # 2-3 cümle bunun altında kalır; üstü şişkin sayılır

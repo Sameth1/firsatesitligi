@@ -29,7 +29,7 @@ Türkiye'deki gençlere yurt dışı burs, staj, gönüllülük, gençlik projes
 - Frontend: Next.js 16, React 19, TypeScript.
 - Veritabanı/auth: Supabase.
 - Agent LLM: NVIDIA NIM, OpenAI uyumlu API.
-- Varsayılan model: `nvidia/nemotron-3.5-super-vl-120b-a12b`; ayarlı modellerin hepsi kaldırılırsa sağlayıcının listesinden seçilir. Hiçbiri yanıt vermezse iş kırmızıya döner.
+- Varsayılan model: `nvidia/nemotron-3.5-super-vl-120b-a12b`; ayarlı modellerin hepsi kaldırılırsa sağlayıcının listesinden seçilir. Hiçbiri yanıt vermezse iş kırmızıya döner. Türkçe özetleri `z-ai/glm-5.3-flash` yazar (`SUMMARY_LLM_MODEL`).
 - Gizli değerler yalnız `.env` içinde tutulur: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NVIDIA_API_KEY`.
 
 ## Fırsatlar nereden geliyor?
