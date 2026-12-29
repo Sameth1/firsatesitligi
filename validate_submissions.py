@@ -1562,15 +1562,26 @@ def discover_models(tried):
     return [i for _, i in ranked][:DISCOVERY_MAX_MODELS]
 
 
-def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
+def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True, prefer=None):
     """chat/completions çağrısı; kaldırılmış modelden yedeğe kendiliğinden geçer.
 
     404/410 "model yok / ömrü doldu" yanıtında sıradaki modele geçilir ve
     çalışan model bu süreç boyunca hatırlanır. Model "reasoning_effort"
     parametresini tanımıyorsa (400) parametre atılıp aynı model yeniden denenir.
+    ``prefer`` verilirse önce o model denenir; 200 dönmezse olağan sıraya geçilir.
     Dönüş: HTTP yanıtı (başarısızsa son hata yanıtı) ya da None.
     """
     global _ACTIVE_LLM_MODEL
+    if prefer:
+        body = {"model": prefer, "messages": messages, "temperature": 0,
+                "max_tokens": max_tokens or LLM_MAX_TOKENS}
+        if not reasoning:
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        res = _post_chat_once(body, timeout or LLM_TIMEOUT)
+        if res is not None and res.status_code == 200:
+            return res
+        print(f"  tercih edilen model yanıt vermedi ({prefer}, "
+              f"HTTP {getattr(res, 'status_code', '?')}); olağan sıraya geçiliyor")
     models = [_ACTIVE_LLM_MODEL] if _ACTIVE_LLM_MODEL else list(LLM_MODELS)
     last = None
     discovered = False

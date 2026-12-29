@@ -52,6 +52,9 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 H = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 
+# Özet, denetimden farklı olarak iyi Türkçe ister; denetim modeli zayıf yazıyor.
+SUMMARY_MODEL = os.getenv("SUMMARY_LLM_MODEL") or None
+
 FETCH_LIMIT = 1000          # DB'den çekilen aktif kayıt tavanı
 SUMMARY_MAX_CHARS = 600     # 2-3 cümle bunun altında kalır; üstü şişkin sayılır
 ELIGIBILITY_MAX_CHARS = 1200
@@ -196,6 +199,7 @@ def _chat(user_text):
         ],
         timeout=90,
         reasoning=False,
+        prefer=SUMMARY_MODEL,
     )
     if res is None or res.status_code != 200:
         detail = res.text[:200] if res is not None else "yanıt yok"
