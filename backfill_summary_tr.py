@@ -53,7 +53,10 @@ SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 H = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 
 # Özet, denetimden farklı olarak iyi Türkçe ister; denetim modeli zayıf yazıyor.
-SUMMARY_MODEL = os.getenv("SUMMARY_LLM_MODEL") or "z-ai/glm-5.3-flash"
+# Model bazen bütçeyi düşünmeye harcayıp boş döner: sıradaki denenir.
+SUMMARY_MODELS = [m.strip() for m in (os.getenv("SUMMARY_LLM_MODEL") or (
+    "z-ai/glm-5.3-flash,nvidia/nemotron-3-ultra-550b-a55b,qwen/qwen4-35b-a3b")).split(",") if m.strip()]
+SUMMARY_MAX_TOKENS = 6000
 
 FETCH_LIMIT = 1000          # DB'den çekilen aktif kayıt tavanı
 SUMMARY_MAX_CHARS = 600     # 2-3 cümle bunun altında kalır; üstü şişkin sayılır
@@ -188,7 +191,7 @@ def build_user_text(opp, category_label):
     )
 
 
-def _chat(user_text):
+def _chat(user_text, model):
     """OpenAI-uyumlu chat/completions çağrısı. Taşıyıcı katman (retry, 429/503
     geri çekilmesi, kaldırılmış modelden yedeğe geçiş) validate_submissions
     .post_chat ile ortak; özet ajanı da model kaldırılınca durmasın."""
@@ -199,7 +202,8 @@ def _chat(user_text):
         ],
         timeout=90,
         reasoning=False,
-        prefer=SUMMARY_MODEL,
+        prefer=model,
+        max_tokens=SUMMARY_MAX_TOKENS,
     )
     if res is None or res.status_code != 200:
         detail = res.text[:200] if res is not None else "yanıt yok"
@@ -230,7 +234,16 @@ def clean_field(raw, max_chars):
 
 def generate(opp, category_label):
     """(summary_tr, eligibility_notes_tr, Türkçe fon notu) — üretilemeyen alan None."""
-    out = _chat(build_user_text(opp, category_label))
+    user_text = build_user_text(opp, category_label)
+    for model in SUMMARY_MODELS:
+        fields = _generate_with(model, user_text, opp)
+        if fields[0]:
+            return fields
+    return fields
+
+
+def _generate_with(model, user_text, opp):
+    out = _chat(user_text, model)
     if out is None:
         return None, None, None
     text, finish = out
@@ -240,7 +253,7 @@ def generate(opp, category_label):
     data = vs._loads_lenient(t)                   # savunmacı JSON çözücü (ortak)
     if not isinstance(data, dict):
         snippet = t[:120] or "(boş content)"
-        print(f"  ! LLM JSON çözülemedi (finish={finish}): {snippet}")
+        print(f"  ! LLM JSON çözülemedi ({model}, finish={finish}): {snippet}")
         return None, None, None
 
     summary = clean_field(data.get("summary_tr"), SUMMARY_MAX_CHARS)
