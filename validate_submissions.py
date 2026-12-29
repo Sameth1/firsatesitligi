@@ -99,14 +99,24 @@ LLM_BASE_URL = os.getenv("LLM_BASE_URL", "https://integrate.api.nvidia.com/v1").
 # değerlendiremez hâle geldi. Artık birincil modelin ardından yedekler denenir;
 # 404/410 alınan model atlanır (post_chat). LLM_MODEL env'i birincili, virgüllü
 # LLM_FALLBACK_MODELS yedekleri değiştirir.
-LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
+LLM_MODEL = os.getenv("LLM_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
 LLM_FALLBACK_MODELS = [m.strip() for m in os.getenv(
     "LLM_FALLBACK_MODELS",
-    "nvidia/llama-3.1-nemotron-ultra-253b-v1,deepseek-ai/deepseek-v4.1-flash,"
-    "mistralai/mistral-large-2-instruct",
+    "nvidia/nemotron-3-ultra-550b-a55b,z-ai/glm-5.3-flash,"
+    "moonshotai/kimi-k3.1-pro,qwen/qwen4-35b-a3b",
 ).split(",") if m.strip()]
 LLM_MODELS = list(dict.fromkeys([LLM_MODEL, *LLM_FALLBACK_MODELS]))
 MODEL_GONE_STATUSES = (404, 410)
+# Listedeki bütün modeller kaldırılırsa (Aralık 2026'da oldu: ajan haftalarca
+# hiçbir kaydı değerlendiremedi) sağlayıcının güncel listesinden genel amaçlı
+# bir sohbet modeli seçilir. Küçük ve özel amaçlı modeller karar veremez.
+DISCOVERY_FAMILIES = ("nemotron", "glm", "kimi", "qwen", "deepseek",
+                      "mistral-large", "minimax", "gpt-oss", "llama")
+DISCOVERY_EXCLUDE = re.compile(
+    r"embed|guard|safety|reward|rerank|retriev|translate|video|clip|coder|"
+    r"decision|omni|topic|vision", re.I)
+DISCOVERY_MIN_BILLIONS = 30
+DISCOVERY_MAX_MODELS = 5
 _ACTIVE_LLM_MODEL = None
 LLM_MIN_INTERVAL = 1.5        # çağrılar arası bekleme — ücretsiz tier RPM sınırı
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "90"))
@@ -1523,6 +1533,33 @@ def _post_chat_once(body, timeout):
     return res
 
 
+def discover_models(tried):
+    """Sağlayıcının güncel listesinden, denenmemiş genel amaçlı modeller."""
+    try:
+        res = requests.get(f"{LLM_BASE_URL}/models", timeout=20,
+                           headers={"Authorization": f"Bearer {LLM_API_KEY}"})
+        res.raise_for_status()
+        ids = [str(m.get("id") or "") for m in res.json().get("data", [])]
+    except (requests.exceptions.RequestException, ValueError, AttributeError) as e:
+        print(f"  ! Model listesi alınamadı: {e}")
+        return []
+
+    def rank(model_id):
+        name = model_id.casefold()
+        family = next((i for i, f in enumerate(DISCOVERY_FAMILIES) if f in name), None)
+        if family is None or model_id in tried or DISCOVERY_EXCLUDE.search(name):
+            return None
+        # "e4b" gibi uç cihaz modelleri de küçük sayılır.
+        size = max((float(n) for n in re.findall(r"(?<![\d.])(\d+(?:\.\d+)?)b\b", name)),
+                   default=None)
+        if size is not None and size < DISCOVERY_MIN_BILLIONS:
+            return None
+        return (family, -(size or 0), name)
+
+    ranked = sorted((rank(i), i) for i in ids if rank(i))
+    return [i for _, i in ranked][:DISCOVERY_MAX_MODELS]
+
+
 def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
     """chat/completions çağrısı; kaldırılmış modelden yedeğe kendiliğinden geçer.
 
@@ -1532,9 +1569,11 @@ def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
     Dönüş: HTTP yanıtı (başarısızsa son hata yanıtı) ya da None.
     """
     global _ACTIVE_LLM_MODEL
-    models = [_ACTIVE_LLM_MODEL] if _ACTIVE_LLM_MODEL else LLM_MODELS
+    models = [_ACTIVE_LLM_MODEL] if _ACTIVE_LLM_MODEL else list(LLM_MODELS)
     last = None
-    for model in models:
+    discovered = False
+    while models:
+        model = models.pop(0)
         body = {
             "model": model,
             "messages": messages,
@@ -1552,6 +1591,10 @@ def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
         if res is not None and res.status_code in MODEL_GONE_STATUSES:
             print(f"::warning title=LLM modeli kullanılamıyor::{model} → "
                   f"HTTP {res.status_code}; sıradaki yedek model deneniyor")
+            if not models and not discovered:
+                discovered = True
+                _ACTIVE_LLM_MODEL = None
+                models = discover_models({model, *LLM_MODELS})
             continue
         if res is not None and res.status_code == 200:
             if _ACTIVE_LLM_MODEL != model:
@@ -3269,6 +3312,14 @@ def main():
     print(f"\nLLM çağrısı: {stats['llm_calls']} / {len(subs)} "
           f"— heuristikler {heuristik} kararı LLM'siz çözdü.")
 
+    if stats["llm_calls"] and _ACTIVE_LLM_MODEL is None:
+        # Yeşil görünen ama hiçbir şey değerlendiremeyen koşu haftalarca fark
+        # edilmedi; artık iş kırmızıya döner ve GitHub haber verir.
+        print("::error title=Ajan çalışmıyor::Hiçbir LLM modeli yanıt vermedi")
+        exit_code = 1
+    else:
+        exit_code = 0
+
     summary_file = os.getenv("GITHUB_STEP_SUMMARY")
     if summary_file:
         try:
@@ -3291,6 +3342,7 @@ def main():
                 f.write("\n".join(md) + "\n")
         except Exception as e:
             print(f"GitHub Summary yazılamadı: {e}", file=sys.stderr)
+    sys.exit(exit_code)
 
 
 if __name__ == "__main__":

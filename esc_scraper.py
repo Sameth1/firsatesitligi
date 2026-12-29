@@ -16,7 +16,7 @@ Her ilan yapılandırılmış alanlarla geliyor: ev sahibi ülke, başvuru son t
 (`date_application_end` ya da `has_no_deadline`), gönüllülerin hangi
 ülkelerden olabileceği (`volunteer_countries`), katılımcı profili, konaklama
 ve harçlık bilgisi. İlanın herkese açık sayfası
-https://youth.europa.eu/solidarity/placement/<id>_en sunucuda tam içerikle
+https://youth.europa.eu/solidarity/opportunity/<id>_en sunucuda tam içerikle
 üretiliyor; ajan kaydı oradan doğruluyor.
 
 Neden bu kaynak: nasilgitmis'in ESC yazıları zaten bu ilanların özetleri.
@@ -82,7 +82,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 
 API_URL = "https://youth.europa.eu/api/rest/eyp/v1/search/"
-DETAIL_URL = "https://youth.europa.eu/solidarity/placement/{id}_en"
+DETAIL_URL = "https://youth.europa.eu/solidarity/opportunity/{id}_en"
 PAGE_SIZE = 500
 MAX_RECORDS = 6000
 CRAWL_DELAY = 0.5
@@ -92,7 +92,8 @@ HTTP_HEADERS = {
     "Accept": "application/json",
 }
 ALLOWED_STRANDS = {"volunteering", "humanitarian"}
-# Portal ilan sayfasını /placement/ adresinden /opportunity/ adresine yönlendiriyor.
+# İlanlar /opportunity/ altında. Eski /placement/ adresleri Aralık 2026'da 502
+# vermeye başladı; eski kayıtlarda kalmış olabilir diye ikisi de tanınır.
 DETAIL_ID_RE = re.compile(r"youth\.europa\.eu/solidarity/(?:placement|opportunity)/(\d+)")
 # Portal yanıtı kısmi gelirse (bakım, hata) senkronizasyon her şeyi kapsam
 # dışı sanıp yayındaki ilanları silmesin. Ekim 2026'da ~2600 açık ilan var.
