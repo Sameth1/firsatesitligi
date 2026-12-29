@@ -2,19 +2,17 @@
 
 /**
  * Seçim kartları — ikonlu, dokunması kolay, hover'da kalkan kartlar.
- * Varsayılan tek seçim; aynı karta tekrar basmak seçimi kaldırır (alanlar
- * opsiyonel). `multiple` verilirse kartlar ayrı ayrı açılıp kapanır ve
- * değer seçilenlerin listesi olur.
+ * Kartlar ayrı ayrı açılıp kapanır; alan "Hariç tut" modundaysa seçilenler
+ * kırmızı görünür ve sonuçlardan çıkarılır (bkz. useFilter).
  *
- * İkon iki biçimde gelebilir:
- *  - `icon`      : emoji / metin (ülke bayrakları gibi)
- *  - `iconSrc`   : Higgsfield ile üretilmiş cam 3B ikon (public/icons/*.webp)
- * Seçim yapıldığında sahneye kartın vurgu rengiyle bir darbe gönderilir.
+ * İkon üç biçimde gelebilir: `icon` (emoji), `iconSrc` (public/icons/*.webp)
+ * ya da `iconNode` (ör. bayrak). Seçim yapıldığında sahneye kartın vurgu
+ * rengiyle bir darbe gönderilir.
  */
 
 import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
-import ResetButton from './ResetButton'
-import AnyButton, { ANY } from './AnyButton'
+import FieldHeader from './FieldHeader'
+import type { Filter } from './useFilter'
 
 type Option = {
   value: string; label: string
@@ -29,80 +27,30 @@ type Option = {
   accent?: string
 }
 
-type BaseProps = {
+const EXCLUDE_TINT = '#FF6B6B'
+
+export default function ChoiceGrid({ options, label, hint, filter, columns = 3, accent = '#7C5CFF' }: {
   options: Option[]
   label: string
   hint?: string
+  filter: Filter
   columns?: number
   accent?: string
-  /** Başlığın sağında "Fark etmez" gösterir; seçilince değer `ANY` olur. */
-  allowAny?: boolean
-}
-
-type SingleProps = BaseProps & {
-  multiple?: false
-  value: string | null
-  onChange: (v: string | null) => void
-}
-
-type MultipleProps = BaseProps & {
-  multiple: true
-  value: string[]
-  onChange: (v: string[]) => void
-}
-
-export default function ChoiceGrid(props: SingleProps | MultipleProps) {
-  const { options, label, hint, columns = 3, accent = '#7C5CFF', allowAny = false } = props
+}) {
   const minWidth = columns >= 4 ? 100 : 128
-  const selectedValues = props.multiple ? props.value : (props.value ? [props.value] : [])
-  const hasValue = selectedValues.length > 0
-
-  const isAny = selectedValues.includes(ANY)
-
-  function toggleAny() {
-    if (props.multiple) props.onChange(isAny ? [] : [ANY])
-    else props.onChange(isAny ? null : ANY)
-  }
-
-  function reset() {
-    if (props.multiple) props.onChange([])
-    else props.onChange(null)
-  }
 
   /** Karta basıldı; yeni seçildiyse true döner (sahne darbesi için). */
   function toggle(value: string): boolean {
-    const isSelected = selectedValues.includes(value)
-    if (props.multiple) {
-      props.onChange(isSelected
-        ? props.value.filter(v => v !== value)
-        : [...props.value.filter(v => v !== ANY), value])
-    } else {
-      props.onChange(isSelected ? null : value)
-    }
+    const isSelected = filter.values.includes(value)
+    filter.setValues(isSelected
+      ? filter.values.filter(v => v !== value)
+      : [...filter.values, value])
     return !isSelected
   }
 
   return (
     <div>
-      <div style={{
-        display: 'flex', alignItems: 'baseline', justifyContent: 'space-between',
-        marginBottom: 12, gap: 12,
-      }}>
-        <span style={{
-          fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)',
-          letterSpacing: '-0.01em',
-        }}>
-          {label}
-          {allowAny && hint && <span style={{ fontWeight: 400, color: 'var(--text-low)' }}> · {hint}</span>}
-        </span>
-        {allowAny ? (
-          <AnyButton active={isAny} onClick={toggleAny} fieldLabel={label} />
-        ) : hasValue ? (
-          <ResetButton onClick={reset} label={`${label} seçimini sıfırla`} />
-        ) : (
-          hint && <span style={{ fontSize: 11, color: 'var(--text-low)', whiteSpace: 'nowrap' }}>{hint}</span>
-        )}
-      </div>
+      <FieldHeader label={label} hint={hint} filter={filter} />
 
       <div style={{
         display: 'grid',
@@ -112,8 +60,8 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
         gap: 10,
       }}>
         {options.map(o => {
-          const selected = selectedValues.includes(o.value)
-          const tint = o.accent ?? accent
+          const selected = filter.values.includes(o.value)
+          const tint = filter.excluding ? EXCLUDE_TINT : (o.accent ?? accent)
           return (
             <button
               key={o.value}
@@ -122,6 +70,7 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
                 if (toggle(o.value)) pulseScene({ color: hexToRgb01(tint), strength: 0.85 })
               }}
               aria-pressed={selected}
+              aria-label={selected && filter.excluding ? `${o.label} (hariç)` : undefined}
               className="choice-card"
               data-selected={selected ? 'true' : 'false'}
               style={{
@@ -163,6 +112,7 @@ export default function ChoiceGrid(props: SingleProps | MultipleProps) {
               <span style={{
                 fontSize: 13, fontWeight: 600, lineHeight: 1.25,
                 color: selected ? '#fff' : 'var(--text-hi)',
+                textDecoration: selected && filter.excluding ? 'line-through' : undefined,
               }}>
                 {o.label}
               </span>

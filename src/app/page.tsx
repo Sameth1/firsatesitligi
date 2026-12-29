@@ -11,7 +11,7 @@ import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
 import { CATEGORY_ICON_SRC, CATEGORY_ACCENT } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { ALL_COUNTRIES, POPULAR_CITIZENSHIP_CODES, countryNameTr } from '@/lib/countries'
-import { CATEGORIES } from '@/lib/categories'
+import { CATEGORIES, CATEGORY_LABELS } from '@/lib/categories'
 import { FIELDS, FIELD_LABELS } from '@/lib/fields'
 import { formatDateTr } from '@/lib/format-date'
 import gsap from 'gsap'
@@ -19,7 +19,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import RangeSlider from '@/components/form/RangeSlider'
 import ChoiceGrid from '@/components/form/ChoiceGrid'
 import ChipSelect from '@/components/form/ChipSelect'
-import AnyButton, { ANY } from '@/components/form/AnyButton'
+import FieldHeader from '@/components/form/FieldHeader'
+import { ANY } from '@/components/form/AnyButton'
+import { useFilter } from '@/components/form/useFilter'
 
 const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'DE', label: 'Almanya',     language: 'Almanca' },
@@ -119,29 +121,6 @@ function ageBlurb(age: number) {
 
 type Step = 'form' | 'results'
 
-/**
- * Birden çok ülke seçilince her ülke için ayrı arama yapılır; sonuçlar
- * tekilleştirilip match_opportunities'in kendi sırasıyla birleştirilir
- * (öne çıkanlar, sonra son tarihi en yakın olan, son tarihsizler en sonda).
- * Birden çok ülkede geçen fırsat (ör. iki ülkeli değişim) bir kez görünür.
- */
-function mergeMatches(lists: Opportunity[][]): Opportunity[] {
-  const byId = new Map<string, Opportunity>()
-  for (const list of lists) {
-    for (const opp of list) {
-      if (!byId.has(opp.id)) byId.set(opp.id, opp)
-    }
-  }
-  return [...byId.values()].sort((a, b) => {
-    if (a.is_featured !== b.is_featured) return a.is_featured ? -1 : 1
-    if (!a.deadline || !b.deadline) {
-      if (a.deadline === b.deadline) return 0
-      return a.deadline ? -1 : 1
-    }
-    return a.deadline.localeCompare(b.deadline)
-  })
-}
-
 export default function Home() {
   const [step, setStep] = useState<Step>('form')
   const [results, setResults] = useState<Opportunity[]>([])
@@ -155,13 +134,13 @@ export default function Home() {
   const [relaxedFilters, setRelaxedFilters] = useState<string[]>([])
 
   // Form state
-  const [countries, setCountries] = useState<string[]>([])
-  const [category, setCategory] = useState<string | null>(null)
+  const countries = useFilter()
+  const categories = useFilter()
   const [citizenship, setCitizenship] = useState('TR')
   const [age, setAge] = useState('')
-  const [studyLevel, setStudyLevel] = useState<string | null>(null)
-  const [field, setField] = useState<string | null>(null)
-  const [languages, setLanguages] = useState<string[]>([])
+  const studyLevels = useFilter()
+  const fields = useFilter()
+  const languages = useFilter()
 
   const formRef = useRef<HTMLElement>(null)
   const prevStepRef = useRef<Step | null>(null)
@@ -232,14 +211,13 @@ export default function Home() {
   }, [step, results])
 
   // İlerleme göstergesi: kaç anlamlı alan dolduruldu?
-  const filledFlags = [
-    category, countries.length ? countries : null, age === '' ? null : age, studyLevel, field,
-    languages.length ? languages : null,
-  ]
-  const filledCount = filledFlags.filter(Boolean).length
+  const filters = [categories, countries, studyLevels, fields, languages]
+  const totalFields = filters.length + 1   // + yaş
+  const filledCount = filters.filter(f => f.values.length > 0).length + (age === '' ? 0 : 1)
   // "Fark etmez" cevap sayılır ama eleme yapmaz.
-  const activeFilterCount = filledFlags.filter(v => v && ![v].flat().includes(ANY)).length
-  const progress = Math.round((filledCount / filledFlags.length) * 100)
+  const activeFilterCount = filters.filter(f => f.values.length > 0 && !f.isAny).length
+    + (age === '' || age === ANY ? 0 : 1)
+  const progress = Math.round((filledCount / totalFields) * 100)
 
   // Yedek liste aramadan ÖNCE belleğe alınır. Yalnız hata anında çekilseydi,
   // ağ koptuğunda ya da yeni yayın eski dosyayı kaldırdığında o da gelmez,
@@ -257,20 +235,24 @@ export default function Home() {
     pulseScene({ color: hexToRgb01('#2BE0C8'), strength: 1.2 })
 
     // "Fark etmez" ile boş bırakmak aramada aynı şey: o alan eleme yapmaz.
-    const chosen = (v: string | null) => (v && v !== ANY ? v : null)
-    const hostCountries = countries.filter(c => c !== ANY)
+    const joined = (values: string[]) => values.join(',') || null
     // Yabancı dil bilmeyen yalnız Türkçe isteyen ya da dil şartı olmayanları görür.
-    const knownLanguages = languages.filter(l => l !== ANY).map(l => (l === 'none' ? 'tr' : l))
+    const knownLanguages = languages.include.map(l => (l === 'none' ? 'tr' : l))
 
+    const exclude = {
+      countries: countries.exclude, categories: categories.exclude,
+      study_levels: studyLevels.exclude, fields: fields.exclude, languages: languages.exclude,
+    }
     const baseParams: MatchParams = {
-      p_host_country:  null,             // run() her seçili ülke için doldurur
-      p_category_slug: chosen(category),
-      p_citizenship:   chosen(citizenship),
-      p_age:           chosen(age) ? parseInt(age) : null,
-      p_study_level:   chosen(studyLevel),
+      p_host_country:  joined(countries.include),
+      p_category_slug: joined(categories.include),
+      p_citizenship:   citizenship === ANY ? null : citizenship,
+      p_age:           age && age !== ANY ? parseInt(age) : null,
+      p_study_level:   joined(studyLevels.include),
       p_highest_edu:   null,
-      p_field:         chosen(field),
-      p_language:      knownLanguages.join(',') || null,
+      p_field:         joined(fields.include),
+      p_language:      joined(knownLanguages),
+      p_exclude:       Object.values(exclude).some(list => list.length) ? exclude : null,
     }
 
     const signal = AbortSignal.timeout(SEARCH_TIMEOUT_MS)
@@ -296,23 +278,9 @@ export default function Home() {
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Yedek liste gelmedi.')), 5000)),
     ])
     let fallback: typeof import('@/lib/verified-fallback') | null = null
-    const fetchOne = async (p: MatchParams) => (
+    const run = async (p: MatchParams) => (
       fallback ? { ok: true as const, rows: fallback.matchFallback(p) } : fetchLive(p)
     )
-
-    // Ülke seçilmediyse tek arama (bütün ülkeler); seçildiyse her ülke için
-    // bir arama, sonuçlar birleşik. Gevşetme aşağıda ülkeye hiç dokunmaz.
-    const run = async (p: MatchParams) => {
-      if (hostCountries.length <= 1) {
-        return fetchOne({ ...p, p_host_country: hostCountries[0] ?? null })
-      }
-      const parts = await Promise.all(
-        hostCountries.map(code => fetchOne({ ...p, p_host_country: code })),
-      )
-      const failed = parts.find(part => !part.ok)
-      if (failed) return failed
-      return { ok: true as const, rows: mergeMatches(parts.map(part => part.rows)) }
-    }
 
     /**
      * SINIRLI GEVŞETME.
@@ -322,6 +290,7 @@ export default function Home() {
      * ama kullanıcının girdisiyle uyuşmuyorsa, sonuç boş kalmasın diye o
      * girdiden vazgeçiyoruz.
      *
+     * Hariç tutulanlar da asla gevşetilmez.
      * Ülke, vatandaşlık ve yaş bu listede YOK ve olmayacak. Onlar kullanıcının
      * kim olduğu ve nereye gitmek istediği; gevşetilirse başvuramayacağı bir
      * fırsat gösterilmiş olur. Sonuç 0 kalsa bile 0 kalır.
@@ -371,13 +340,25 @@ export default function Home() {
     setActiveCategory(null)
     // `country` ilk seçim: öneri formu tek ev sahibi ülkeyi önceden dolduruyor.
     setSearchSnapshot({
-      country: hostCountries[0] ?? null, countries: hostCountries,
-      category: chosen(category), citizenship: chosen(citizenship),
-      studyLevel: chosen(studyLevel), field: chosen(field), languages: knownLanguages,
+      country: countries.include[0] ?? null, countries: countries.include,
+      category: categories.include[0] ?? null, categories: categories.include,
+      citizenship: baseParams.p_citizenship, studyLevels: studyLevels.include,
+      fields: fields.include, languages: knownLanguages, exclude: baseParams.p_exclude,
     })
     setStep('results')
     setLoading(false)
   }
+
+  const labelsOf = (options: { value: string; label: string }[], values: string[]) => (
+    options.filter(o => values.includes(o.value)).map(o => o.label)
+  )
+  const excludedLabels = [
+    ...countries.exclude.map(countryNameTr),
+    ...categories.exclude.map(slug => CATEGORY_LABELS[slug]),
+    ...labelsOf(STUDY_LEVEL_OPTIONS, studyLevels.exclude),
+    ...fields.exclude.map(fieldLabel),
+    ...labelsOf(LANGUAGE_OPTIONS, languages.exclude),
+  ]
 
   const filtered = activeCategory
     ? results.filter(r => r.category_slug === activeCategory)
@@ -432,7 +413,7 @@ export default function Home() {
             vatandaşlık ve yaş asla gevşemez.
           </p>
 
-          <ProgressMeter progress={progress} filled={filledCount} total={filledFlags.length} />
+          <ProgressMeter progress={progress} filled={filledCount} total={totalFields} />
         </div>
 
         {searchError && (
@@ -462,18 +443,16 @@ export default function Home() {
           <PanelTitle
             badge="01"
             title="Ne arıyorsun?"
-            subtitle="Bir tür seç — ya da boş bırak, hepsini getirelim"
+            subtitle="İstediğin türleri seç — ya da boş bırak, hepsini getirelim"
           />
           <div data-anim="showpiece">
             <ChoiceGrid
               label="Fırsat türü"
               hint="opsiyonel"
               options={CATEGORY_OPTIONS}
-              value={category}
-              onChange={setCategory}
+              filter={categories}
               columns={6}
               accent="#7C5CFF"
-              allowAny
             />
           </div>
         </section>
@@ -501,30 +480,50 @@ export default function Home() {
               />
 
               <div>
-                <FieldTitle label="Bölümün" hint="opsiyonel" any={field === ANY} onAny={() => setField(field === ANY ? null : ANY)} />
+                <FieldHeader label="Bölümün" hint="opsiyonel" filter={fields} />
                 <Picker
-                  placeholder="Bölüm seç"
-                  value={field === ANY ? null : field}
-                  valueLabel={field && field !== ANY ? fieldLabel(field) : null}
-                  options={FIELDS.map(f => ({ value: f.value, label: f.label, group: f.group }))}
-                  onChange={setField}
+                  placeholder={fields.excluding ? 'Hariç tutulacak bölümü ekle' : 'Bölüm ekle'}
+                  value={null}
+                  valueLabel={null}
+                  options={FIELDS
+                    .filter(f => !fields.values.includes(f.value))
+                    .map(f => ({ value: f.value, label: f.label, group: f.group }))}
+                  onChange={slug => { if (slug) fields.setValues([...fields.values, slug]) }}
                   emptyHint="Sonuç yok"
                 />
+                {fields.values.length > 0 && !fields.isAny && (
+                  <div style={{ marginTop: 10 }}>
+                    <ChipSelect
+                      label="Seçtiğin bölümler"
+                      options={fields.values.map(slug => ({ value: slug, label: `${fieldLabel(slug)} ×` }))}
+                      value={fields.values}
+                      onChange={fields.setValues}
+                      excluding={fields.excluding}
+                    />
+                  </div>
+                )}
               </div>
 
               <div>
-                <FieldTitle label="Bildiğin diller" hint="birden çok seçebilirsin" any={languages.includes(ANY)} onAny={() => setLanguages(languages.includes(ANY) ? [] : [ANY])} />
+                <FieldHeader
+                  label={languages.excluding ? 'İstemediğin diller' : 'Bildiğin diller'}
+                  hint="birden çok seçebilirsin"
+                  filter={languages}
+                />
                 <ChipSelect
-                  label="Bildiğin diller"
-                  options={LANGUAGE_OPTIONS}
-                  value={languages}
-                  onChange={setLanguages}
-                  exclusive={[ANY, 'none']}
+                  label="Diller"
+                  options={languages.excluding
+                    ? LANGUAGE_OPTIONS.filter(o => o.value !== 'none')
+                    : LANGUAGE_OPTIONS}
+                  value={languages.values}
+                  onChange={languages.setValues}
+                  exclusive={['none']}
+                  excluding={languages.excluding}
                 />
               </div>
 
               <div>
-                <FieldTitle label="Vatandaşlığın" any={citizenship === ANY} onAny={() => setCitizenship(citizenship === ANY ? 'TR' : ANY)} />
+                <FieldHeader label="Vatandaşlığın" any={citizenship === ANY} onAny={() => setCitizenship(citizenship === ANY ? 'TR' : ANY)} />
                 <Picker
                   placeholder="Ülke seç"
                   value={citizenship === ANY ? null : citizenship}
@@ -551,22 +550,19 @@ export default function Home() {
             <div style={{ display: 'grid', gap: 30 }}>
               <div>
                 <ChoiceGrid
-                  multiple
                   label="Nereye gitmek istiyorsun?"
                   hint="opsiyonel · birden çok seçebilirsin"
                   options={[
                     ...COUNTRY_OPTIONS,
-                    ...countries.filter(code => code !== ANY && !TILE_COUNTRY_CODES.has(code)).map(code => ({
+                    ...countries.values.filter(code => code !== ANY && !TILE_COUNTRY_CODES.has(code)).map(code => ({
                       value: code,
                       label: countryNameTr(code),
                       iconNode: <Flag code={code} size={28} />,
                     })),
                   ]}
-                  value={countries}
-                  onChange={setCountries}
+                  filter={countries}
                   columns={4}
                   accent="#9B6BFF"
-                  allowAny
                 />
                 <div style={{ marginTop: 10 }}>
                   <Picker
@@ -574,16 +570,18 @@ export default function Home() {
                     value={null}
                     valueLabel={null}
                     options={ALL_COUNTRIES
-                      .filter(c => !TILE_COUNTRY_CODES.has(c.code) && !countries.includes(c.code))
+                      .filter(c => !TILE_COUNTRY_CODES.has(c.code) && !countries.values.includes(c.code))
                       .map(c => ({ value: c.code, label: c.nameTr }))}
-                    onChange={code => { if (code) setCountries(prev => [...prev.filter(c => c !== ANY), code]) }}
+                    onChange={code => { if (code) countries.setValues([...countries.values, code]) }}
                     renderIcon={code => <Flag code={code} size={20} />}
                     searchPlaceholder="Ülke ara…"
                     emptyHint="Ülke bulunamadı"
                   />
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-low)', marginTop: 8, lineHeight: 1.5 }}>
-                  Seçim yapmazsan bütün ülkeler taranır.
+                  {countries.excluding
+                    ? 'Birkaç ülkede geçen programlar, biri hariçse çıkmaz.'
+                    : 'Seçim yapmazsan bütün ülkeler taranır.'}
                 </div>
               </div>
 
@@ -591,11 +589,9 @@ export default function Home() {
                 label="Başvurmak istediğin eğitim kademesi"
                 hint="opsiyonel"
                 options={STUDY_LEVEL_OPTIONS}
-                value={studyLevel}
-                onChange={setStudyLevel}
+                filter={studyLevels}
                 columns={5}
                 accent="#FF5FA2"
-                allowAny
               />
             </div>
           </section>
@@ -733,14 +729,19 @@ export default function Home() {
           display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap',
           fontSize: 12.5, color: 'var(--text-low)', marginBottom: 20,
         }}>
-          {countries.filter(code => code !== ANY).map((code, i) => (
+          {countries.include.map((code, i) => (
             <span key={code} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               {i > 0 && <span aria-hidden="true">·</span>}
               <Flag code={code} size={16} />
               {countryNameTr(code)}
             </span>
           ))}
-          {category && category !== ANY && <span>· {CATEGORIES.find(c => c.slug === category)?.label}</span>}
+          {categories.include.length > 0 && (
+            <span>· {categories.include.map(slug => CATEGORY_LABELS[slug]).join(', ')}</span>
+          )}
+          {excludedLabels.length > 0 && (
+            <span style={{ color: '#FFB4B4' }}>Hariç: {excludedLabels.join(', ')}</span>
+          )}
         </div>
 
         {/* Filter chips */}
@@ -892,23 +893,6 @@ function ProgressMeter({ progress, filled, total }: {
           {filled}/{total} alan dolu · hepsi opsiyonel
         </div>
       </div>
-    </div>
-  )
-}
-
-function FieldTitle({ label, hint, any, onAny }: {
-  label: string; hint?: string; any: boolean; onAny: () => void
-}) {
-  return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-      gap: 12, marginBottom: 10,
-    }}>
-      <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--text-hi)' }}>
-        {label}
-        {hint && <span style={{ fontWeight: 400, color: 'var(--text-low)' }}> · {hint}</span>}
-      </span>
-      <AnyButton active={any} onClick={onAny} fieldLabel={label} />
     </div>
   )
 }

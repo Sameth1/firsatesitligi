@@ -413,6 +413,11 @@ button, a, input, [role="button"] {
   background: rgba(124, 92, 255, 0.34);
   border-color: rgba(155, 130, 255, 0.8);
 }
+.exclude-btn[aria-pressed='true'], .chip-btn[data-excluding][aria-pressed='true'] {
+  background: rgba(255, 107, 107, 0.24);
+  border-color: rgba(255, 107, 107, 0.75);
+}
+.chip-btn[data-excluding][aria-pressed='true'] { text-decoration: line-through; }
 .any-btn:focus-visible, .chip-btn:focus-visible {
   outline: 2px solid rgba(124, 92, 255, 0.7);
   outline-offset: 2px;
