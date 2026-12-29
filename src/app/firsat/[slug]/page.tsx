@@ -10,7 +10,7 @@ import { countryNameTr } from '@/lib/countries'
 import { FIELD_LABELS } from '@/lib/fields'
 import { formatDateTr } from '@/lib/format-date'
 import { STUDY_LEVEL_OPTIONS, applicationLabel, fundingLabel } from '@/lib/opportunity-labels'
-import { getPublished, isOpen, type PageOpportunity } from '@/lib/opportunity-pages'
+import { findPublished, getPublished, isOpen, type PageOpportunity } from '@/lib/opportunity-pages'
 import { SITE_URL } from '@/lib/site-url'
 import { opportunityPath, slugify } from '@/lib/slug'
 import { turkishPageUrl } from '@/lib/turkish-page'
@@ -24,15 +24,6 @@ export async function generateStaticParams() {
     .map(o => ({ slug: opportunityPath(o).replace('/firsat/', '') }))
 }
 
-async function load(slug: string) {
-  const { live, items } = await getPublished()
-  const opp = items.find(o => o.id.slice(0, 8) === slug.slice(-8))
-  // Yedek listede olmayan kayıt veritabanında olabilir: hata verilirse son
-  // sağlam sayfa yayında kalır, 404 ise önbelleğe girerdi.
-  if (!opp && !live) throw new Error('Veritabanına ulaşılamadı.')
-  return { opp, items }
-}
-
 function describe(opp: PageOpportunity): string {
   return [
     opp.summary_tr,
@@ -41,7 +32,7 @@ function describe(opp: PageOpportunity): string {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { opp } = await load((await params).slug)
+  const { opp } = await findPublished((await params).slug)
   if (!opp) return { title: 'Fırsat bulunamadı | fırsateşitliği', robots: { index: false } }
   const url = SITE_URL + opportunityPath(opp)
   const title = `${opp.title} | fırsateşitliği`
@@ -122,7 +113,7 @@ function facts(opp: PageOpportunity): [string, React.ReactNode][] {
 
 export default async function OpportunityPage({ params }: Props) {
   const { slug } = await params
-  const { opp, items } = await load(slug)
+  const { opp, items } = await findPublished(slug)
   if (!opp) notFound()
   const path = opportunityPath(opp)
   if (path !== `/firsat/${slug}`) permanentRedirect(path)
