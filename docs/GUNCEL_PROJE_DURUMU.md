@@ -5,12 +5,14 @@ Son güncelleme: 22 Aralık 2026
 ## 22 Aralık 2026 — yeni veritabanı
 
 - Eski Supabase projesine (`hxwhelhcrynqatadijxz`) erişilemiyor. Yerine boş bir proje kuruldu: `xhwwfkosopijlkssqirp` (Frankfurt, ücretsiz plan).
-- Kurulum: `000_fresh_install.sql` + `130_verified_refresh_2026_12_22.sql` + `131_more_categories_and_opportunities.sql` (12 fırsat türü, 113 kayıt) + `132_multi_language_and_any_citizenship.sql` + `133_exclude_and_multi_select.sql`. Eski kayıtlar, öneriler, aboneler ve ajan hafızası taşınmadı.
+- Kurulum: `000_fresh_install.sql` + `130_verified_refresh_2026_12_22.sql` + `131_more_categories_and_opportunities.sql` (12 fırsat türü, 113 kayıt) + `132_multi_language_and_any_citizenship.sql` + `133_exclude_and_multi_select.sql` + `134` + `135`. Eski kayıtlar, öneriler, aboneler ve ajan hafızası taşınmadı.
 - Aşağıdaki bölümlerde geçen canlı sayılar ve "henüz uygulanmadı" notları **eski** projeye aittir.
 - Kalan işler: [DUET_GOREV.md](DUET_GOREV.md). Gizli anahtarlar Vercel'e ve GitHub'a girildi; formlar ve taramalar çalışıyor.
 - Fırsat türleri tek yerde: `src/lib/categories.ts` (site ve Python ajanları buradan okur). Yeni tür için ikon ve `categories` satırı da gerekir.
 - Arama `src/lib/search-opportunities.ts` üzerinden düz `fetch` ile yapılır; supabase-js kullanılırsa oturum kilidi aramayı süresiz bekletebilir.
 - Karttaki "Türkçe oku" resmî sayfayı Google Çeviri ile açar; çevrilmeyen siteler `src/lib/turkish-page.ts` listesinde.
+- Fırsat sayfaları `/firsat/<ad>-<kimlik>`, konu sayfaları `/firsatlar/<konu>` (`src/lib/topics.ts`). Veri `src/lib/opportunity-pages.ts`; saatte bir yenilenir.
+- E-posta hatırlatma kutusu kaldırıldı: e-posta gönderen altyapı yok. `/api/subscribe` ve `subscribers` tablosu duruyor.
 - 3B sahneler `src/lib/scene-budget.ts` kurallarına bağlıdır: sayfa boşa çıkınca yüklenir, ekran kartı yoksa hiç açılmaz, cihaz yetişemezse kalkar.
 - `public/sw.js` içindeki `VERSION` artırılınca açık kalmış eski sekmeler bir kez kendiliğinden yenilenir.
 - Yeni admin: Auth'ta kullanıcı + `admins` tablosunda satır.
@@ -26,7 +28,7 @@ Türkiye'deki gençlere yurt dışı burs, staj, gönüllülük, gençlik projes
 - Frontend: Next.js 16, React 19, TypeScript.
 - Veritabanı/auth: Supabase.
 - Agent LLM: NVIDIA NIM, OpenAI uyumlu API.
-- Varsayılan model: `nvidia/nemotron-3-super-120b-a12b`.
+- Varsayılan model: `nvidia/nemotron-3.5-super-vl-120b-a12b`; ayarlı modellerin hepsi kaldırılırsa sağlayıcının listesinden seçilir. Hiçbiri yanıt vermezse iş kırmızıya döner.
 - Gizli değerler yalnız `.env` içinde tutulur: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NVIDIA_API_KEY`.
 
 ## Fırsatlar nereden geliyor?

@@ -55,6 +55,7 @@
     "db:132": "npx supabase db query --linked -f docs/sql/132_multi_language_and_any_citizenship.sql",
     "db:133": "npx supabase db query --linked -f docs/sql/133_exclude_and_multi_select.sql",
     "db:134": "npx supabase db query --linked -f docs/sql/134_restore_hand_verified_links.sql",
+    "db:135": "npx supabase db query --linked -f docs/sql/135_esc_opportunity_urls.sql",
     "db:insert-programs": "node scripts/insert_programs.js"
   },
   "dependencies": {

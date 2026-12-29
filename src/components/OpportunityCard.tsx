@@ -5,28 +5,9 @@ import { CATEGORY_ICON_SRC } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { countryNameTr } from '@/lib/countries'
 import { formatDateTr } from '@/lib/format-date'
+import { applicationLabel, fundingLabel } from '@/lib/opportunity-labels'
+import { opportunityPath } from '@/lib/slug'
 import { turkishPageUrl } from '@/lib/turkish-page'
-
-const FUNDING_LABELS: Record<string, string> = {
-  full: 'Tam Burs',
-  partial: 'Kısmi Burs',
-  free: 'Ücretsiz',
-  stipend: 'Harçlık',
-}
-
-// "Burs" sözü yalnız burs kategorisinde doğru; gönüllülük ya da projede
-// karşılanan şey masraflar.
-const COVERAGE_LABELS: Record<string, string> = {
-  full: 'Masraflar karşılanır',
-  partial: 'Kısmi destek',
-}
-
-const APPLICATION_LABELS: Record<string, string> = {
-  online_form: 'Hemen Başvur',
-  portal: 'Başvuruyu Başlat',
-  email: 'E-posta ile Başvur',
-  document: 'Formu İndir',
-}
 
 // Fon türü rozetleri — koyu zeminde okunur kalsın diye dolgu düşük opaklıkta,
 // metin ve kenarlık aynı renk ailesinden.
@@ -83,11 +64,6 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
     ? opp.official_url
     : (opp.details_url || opp.official_url)
   const turkishUrl = turkishPageUrl(opp.details_url || opp.official_url)
-  const applicationLabel = APPLICATION_LABELS[opp.application_method || ''] || 'Hemen Başvur'
-
-  const fundingLabel = (opp.category_slug !== 'scholarship' && COVERAGE_LABELS[opp.funding_type])
-    || FUNDING_LABELS[opp.funding_type] || opp.funding_type
-
   // Tarihin boş olması "sürekli açık" demek değil; çoğu kayıtta yalnızca bilinmiyor.
   const deadlineText = opp.deadline
     ? `Son başvuru: ${formatDateTr(opp.deadline)}`
@@ -141,7 +117,8 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
             fontSize: 16.5, fontWeight: 600, color: 'var(--text-hi)', lineHeight: 1.35,
             margin: '2px 0 9px', letterSpacing: '-0.015em',
           }}>
-            {opp.title}
+            {/* Yeni sekme: arama sonuçları kaybolmasın. */}
+            <a href={opportunityPath(opp)} target="_blank" className="opp-title-link">{opp.title}</a>
           </h3>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <span style={{
@@ -158,7 +135,7 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
               border: `1px solid rgba(${funding.tint}, 0.42)`,
               color: funding.fg,
             }}>
-              {funding.icon} {fundingLabel}
+              {funding.icon} {fundingLabel(opp.category_slug, opp.funding_type)}
             </span>
             {/* Kullanıcı "DE, FR" gibi ISO kodlarını anlamıyor — bayrak + Türkçe ad.
                 '*' ve 'all' aynı anlama geliyor (kaynağa göre ikisi de yazılabiliyor). */}
@@ -304,7 +281,7 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
               display: 'inline-flex', alignItems: 'center', gap: 7, whiteSpace: 'nowrap',
             }}
           >
-            {hasDirectApplication ? applicationLabel : 'Koşullar ve Başvuru'}
+            {hasDirectApplication ? applicationLabel(opp.application_method) : 'Koşullar ve Başvuru'}
             <span className="apply-arrow">↗</span>
           </a>
         </div>

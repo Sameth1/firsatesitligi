@@ -95,7 +95,7 @@ Proje üç katmandan oluşur:
 | HTTP & parsing | `requests`, `BeautifulSoup4` | Sayfa çekme ve HTML ayrıştırma |
 | Konfigürasyon | `python-dotenv` | `.env` ortam değişkenleri |
 | Keşif LLM'i | Groq API (Llama 4) | Arama sorgusu üretimi, sayfa analizi |
-| Doğrulama LLM'i | NVIDIA NIM API (`nvidia/nemotron-3-ultra-550b-a55b`, kaldırılırsa yedek modellere kendiliğinden geçer; OpenAI-uyumlu, ücretsiz tier) | Submission açık/kapalı & kategori doğrulaması |
+| Doğrulama LLM'i | NVIDIA NIM API (`nvidia/nemotron-3.5-super-vl-120b-a12b`, kaldırılırsa yedek modellere kendiliğinden geçer; OpenAI-uyumlu, ücretsiz tier) | Submission açık/kapalı & kategori doğrulaması |
 | Genel scraping | Scrapling (`Fetcher` → `StealthyFetcher`) | Herhangi bir URL → sayfa metni; bot koruması ya da JS ile gelen içerik varsa gizli tarayıcıya düşer |
 | Web arama | DuckDuckGo (`ddgs`) | API anahtarı gerektirmeyen arama |
 
@@ -264,8 +264,9 @@ Proje, **GEO (Generative Engine Optimization)** — web sitelerinin ChatGPT, Cla
 
 | Optimizasyon | Açıklama |
 |---|---|
-| `public/llms.txt` | Yapay zekalara site tanıtımı (yeni standart) |
-| `public/robots.txt` | GPTBot, Claude-Web gibi AI tarayıcılara erişim izni |
+| `src/app/llms.txt/route.ts` | Yapay zekalara site tanıtımı ve açık fırsatların güncel listesi |
+| `src/app/firsat/[slug]`, `src/app/firsatlar/[konu]` | Her fırsata ve konuya ayrı, saatte bir yenilenen sayfa |
+| `src/app/robots.ts` | GPTBot, ClaudeBot gibi AI tarayıcılara erişim izni |
 | Schema.org JSON-LD | İçeriğin yapılandırılmış (WebApplication) okunması |
 | OpenGraph / Twitter Card | Sosyal medya paylaşım önizlemeleri |
 | `sitemap.xml` | Otomatik site haritası üretimi |

@@ -1,10 +1,11 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import { searchOpportunities } from '@/lib/search-opportunities'
 import { Opportunity, MatchParams } from '@/types'
 import OpportunityCard from '@/components/OpportunityCard'
-import EmailCapture from '@/components/EmailCapture'
 import AppHeader from '@/components/AppHeader'
+import TopicLinks from '@/components/site/TopicLinks'
 import Hero from '@/components/hero/Hero'
 import SearchScene from '@/components/scene/SearchScene'
 import { pulseScene, hexToRgb01 } from '@/components/scene/sceneBus'
@@ -13,6 +14,8 @@ import Flag from '@/components/Flag'
 import { ALL_COUNTRIES, POPULAR_CITIZENSHIP_CODES, countryNameTr } from '@/lib/countries'
 import { CATEGORIES, CATEGORY_LABELS } from '@/lib/categories'
 import { FIELDS, FIELD_LABELS } from '@/lib/fields'
+import { LANGUAGE_OPTIONS, STUDY_LEVEL_OPTIONS } from '@/lib/opportunity-labels'
+import { slugify } from '@/lib/slug'
 import { formatDateTr } from '@/lib/format-date'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -44,6 +47,14 @@ const COUNTRIES: { code: string; label: string; language: string | null }[] = [
   { code: 'FI', label: 'Finlandiya',  language: 'Fince' },
   { code: 'GR', label: 'Yunanistan',  language: 'Yunanca' },
   { code: 'JP', label: 'Japonya',     language: 'Japonca' },
+]
+
+const BROWSE_LINKS = [
+  ...CATEGORIES.map(c => ({ slug: slugify(c.label), label: c.label })),
+  { slug: 'masraflari-karsilanan', label: 'Masrafları karşılananlar' },
+  ...['DE', 'IT', 'ES', 'FR', 'NL', 'PL'].map(code => ({
+    slug: slugify(countryNameTr(code)), label: countryNameTr(code),
+  })),
 ]
 
 /** Bütün arama (gevşetmeler dâhil) bu sürede bitmezse yedek listeye geçilir. */
@@ -82,25 +93,6 @@ const CATEGORY_OPTIONS = CATEGORIES.map(c => ({
   accent: c.accent,
   note: c.blurb,
 }))
-
-const STUDY_LEVEL_OPTIONS = [
-  { value: 'high_school', label: 'Lise',          icon: '🏫' },
-  { value: 'bachelor', label: 'Lisans',        icon: '📘' },
-  { value: 'master',   label: 'Yüksek Lisans', icon: '📗' },
-  { value: 'phd',      label: 'Doktora',       icon: '🔬' },
-  { value: 'graduate', label: 'Mezun',         icon: '🎓' },
-]
-
-const LANGUAGE_OPTIONS = [
-  { value: 'en', label: 'İngilizce' },
-  { value: 'de', label: 'Almanca' },
-  { value: 'fr', label: 'Fransızca' },
-  { value: 'es', label: 'İspanyolca' },
-  { value: 'it', label: 'İtalyanca' },
-  { value: 'nl', label: 'Felemenkçe' },
-  { value: 'tr', label: 'Türkçe' },
-  { value: 'none', label: 'Yabancı dil bilmiyorum' },
-]
 
 // Bölüm sözlüğü src/lib/fields.ts'te — ajan (validate_submissions.py) da
 // aynı dosyayı okuyor, böylece form ile ajanın kabul ettiği slug kümesi
@@ -627,6 +619,14 @@ export default function Home() {
             {loading ? 'Aranıyor…' : 'Fırsatları göster →'}
           </button>
         </div>
+
+        {/* Form doldurmadan göz atmak isteyenler ve arama motorları için. */}
+        <footer>
+          <TopicLinks title="Aramadan göz at" links={BROWSE_LINKS} />
+          <p style={{ fontSize: 13, margin: '14px 0 0' }}>
+            <Link href="/firsatlar" prefetch={false} className="text-link">Bütün açık fırsatlar →</Link>
+          </p>
+        </footer>
       </div>
     </main>
     </>
@@ -817,11 +817,7 @@ export default function Home() {
           </div>
         )}
 
-        {/* Email capture */}
         <div style={{ maxWidth: 680, margin: '0 auto' }}>
-          {/* Hatırlatma kaydı da aynı veritabanına yazıyor; o kapalıyken form çalışmaz. */}
-          {!fallbackDate && <EmailCapture searchSnapshot={searchSnapshot} />}
-
           {/* Disclaimer */}
           <p style={{
             fontSize: 10.5, color: 'var(--text-low)', textAlign: 'center',

@@ -21,8 +21,9 @@ Bu proje, tezin pratik uygulama ayağıdır. Teorik çerçeve ile gerçek bir ü
 ## Bu Projede Yapılan GEO & SEO Çalışmaları
 
 ### Teknik Optimizasyonlar
-- `public/llms.txt` — Yapay zekalara site tanıtımı (yeni standart)
-- `public/robots.txt` — GPTBot, Claude-Web gibi AI tarayıcılara erişim izni
+- `src/app/llms.txt/route.ts` — Yapay zekalara site tanıtımı ve açık fırsat listesi (saatte bir yenilenir)
+- `src/app/firsat/[slug]` ve `src/app/firsatlar/[konu]` — Her fırsata ve konuya ayrı sayfa (JSON-LD ile)
+- `src/app/robots.ts` — GPTBot, ClaudeBot gibi AI tarayıcılara erişim izni
 - `src/app/layout.tsx` — OpenGraph, Twitter Card, keywords, canonical URL
 - `src/app/layout.tsx` — Schema.org JSON-LD (WebApplication tipi)
 - `src/app/sitemap.ts` — Otomatik sitemap.xml üretimi
