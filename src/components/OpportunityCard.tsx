@@ -2,6 +2,7 @@
 import { useRef } from 'react'
 import { Opportunity } from '@/types'
 import { CATEGORY_ICON_SRC } from '@/lib/category-assets'
+import SaveButton from '@/components/site/SaveButton'
 import Flag from '@/components/Flag'
 import { countryNameTr } from '@/lib/countries'
 import { formatDateTr } from '@/lib/format-date'
@@ -245,6 +246,7 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <SaveButton opp={opp} />
           {turkishUrl && (
             <a
               href={turkishUrl}

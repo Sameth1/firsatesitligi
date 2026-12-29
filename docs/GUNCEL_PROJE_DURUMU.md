@@ -12,6 +12,7 @@ Son güncelleme: 22 Aralık 2026
 - Arama `src/lib/search-opportunities.ts` üzerinden düz `fetch` ile yapılır; supabase-js kullanılırsa oturum kilidi aramayı süresiz bekletebilir.
 - Karttaki "Türkçe oku" resmî sayfayı Google Çeviri ile açar; çevrilmeyen siteler `src/lib/turkish-page.ts` listesinde.
 - Fırsat sayfaları `/firsat/<ad>-<kimlik>`, konu sayfaları `/firsatlar/<konu>` (`src/lib/topics.ts`). Veri `src/lib/opportunity-pages.ts`; saatte bir yenilenir.
+- Kaydetme listesi (`/kaydettiklerim`) yalnız tarayıcıda durur (`src/lib/saved.ts`). Son başvuru günü `/firsat/<ad>/takvim.ics` ile takvime eklenir.
 - E-posta hatırlatma kutusu kaldırıldı: e-posta gönderen altyapı yok. `/api/subscribe` ve `subscribers` tablosu duruyor.
 - 3B sahneler `src/lib/scene-budget.ts` kurallarına bağlıdır: sayfa boşa çıkınca yüklenir, ekran kartı yoksa hiç açılmaz, cihaz yetişemezse kalkar.
 - `public/sw.js` içindeki `VERSION` artırılınca açık kalmış eski sekmeler bir kez kendiliğinden yenilenir.
