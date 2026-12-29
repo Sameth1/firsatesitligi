@@ -225,6 +225,14 @@ class KnownApplyPageTests(unittest.TestCase):
                          (url, url, "portal"))
         self.assertIn("Apply", route.evidence)
 
+    def test_esc_listing_that_forbids_applying_here_is_not_verified(self):
+        url = "https://youth.europa.eu/solidarity/opportunity/38973_en"
+        page = ("<p>PLEASE DO NOT APPLY HERE, READ THE INFOPACK AND APPLY WITH LINK: "
+                "https://example.org/volunteer/</p>" + self.ESC_MODAL)
+        route = resolve_application_route(url, fetcher=map_fetcher({url: page}))
+        self.assertFalse(route.verified)
+        self.assertIsNone(route.application_url)
+
     def test_esc_url_without_the_apply_button_is_not_verified(self):
         url = "https://youth.europa.eu/solidarity/opportunity/54639_en"
         route = resolve_application_route(

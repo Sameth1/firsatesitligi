@@ -1055,12 +1055,14 @@ def fill_summary_tr(opportunity_id, dry_run):
     opp = rows[0]
 
     categories = bf.fetch_categories()
-    summary, elig = bf.generate(opp, categories.get(opp.get("category_id")))
+    summary, elig, funding = bf.generate(opp, categories.get(opp.get("category_id")))
     body = {}
     if summary:
         body["summary_tr"] = summary
     if elig:
         body["eligibility_notes_tr"] = elig
+    if summary and funding:
+        body["funding_notes"] = funding
     if not body:
         print("  ! özet üretilemedi (model boş döndü) — backfill sonra tamamlar")
         return
@@ -1560,15 +1562,26 @@ def discover_models(tried):
     return [i for _, i in ranked][:DISCOVERY_MAX_MODELS]
 
 
-def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
+def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True, prefer=None):
     """chat/completions çağrısı; kaldırılmış modelden yedeğe kendiliğinden geçer.
 
     404/410 "model yok / ömrü doldu" yanıtında sıradaki modele geçilir ve
     çalışan model bu süreç boyunca hatırlanır. Model "reasoning_effort"
     parametresini tanımıyorsa (400) parametre atılıp aynı model yeniden denenir.
+    ``prefer`` verilirse önce o model denenir; 200 dönmezse olağan sıraya geçilir.
     Dönüş: HTTP yanıtı (başarısızsa son hata yanıtı) ya da None.
     """
     global _ACTIVE_LLM_MODEL
+    if prefer:
+        body = {"model": prefer, "messages": messages, "temperature": 0,
+                "max_tokens": max_tokens or LLM_MAX_TOKENS}
+        if not reasoning:
+            body["chat_template_kwargs"] = {"enable_thinking": False}
+        res = _post_chat_once(body, timeout or LLM_TIMEOUT)
+        if res is not None and res.status_code == 200:
+            return res
+        print(f"  tercih edilen model yanıt vermedi ({prefer}, "
+              f"HTTP {getattr(res, 'status_code', '?')}); olağan sıraya geçiliyor")
     models = [_ACTIVE_LLM_MODEL] if _ACTIVE_LLM_MODEL else list(LLM_MODELS)
     last = None
     discovered = False
@@ -1582,10 +1595,18 @@ def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
         }
         if reasoning and LLM_REASONING_EFFORT:
             body["reasoning_effort"] = LLM_REASONING_EFFORT
+        if not reasoning:
+            # Akıl yürüten modeller parametresiz çağrıda bütçeyi düşünmeye
+            # harcayıp boş yanıt döndürüyor (Aralık 2026: 8 özetin 7'si).
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         res = _post_chat_once(body, timeout or LLM_TIMEOUT)
         if (res is not None and res.status_code == 400 and "reasoning_effort" in body
                 and "reasoning" in res.text.casefold()):
             body = {k: v for k, v in body.items() if k != "reasoning_effort"}
+            res = _post_chat_once(body, timeout or LLM_TIMEOUT)
+        if (res is not None and res.status_code in (400, 422)
+                and "chat_template_kwargs" in body):
+            body.pop("chat_template_kwargs")
             res = _post_chat_once(body, timeout or LLM_TIMEOUT)
         last = res
         if res is not None and res.status_code in MODEL_GONE_STATUSES:

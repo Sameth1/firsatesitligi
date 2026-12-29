@@ -382,6 +382,12 @@ def _external_apply_link(rule: KnownApplyPage, page_html: str, page_url: str) ->
     return None
 
 
+# "PLEASE DO NOT APPLY HERE, READ THE INFOPACK AND APPLY WITH LINK: …"
+_DO_NOT_APPLY_HERE_RE = re.compile(
+    r"\b(?:do\s+not|don['’]?t)\s+apply\s+(?:here|(?:through|via|on|from)\s+(?:this|the)\s+"
+    r"(?:page|portal|platform|website|site))\b", re.IGNORECASE)
+
+
 def _known_apply_route(rule, page_url, page_html, details_url, details_status_code, fetcher):
     """Bilinen portal sayfasından doğrudan başvuru hedefi.
 
@@ -425,6 +431,10 @@ def _known_apply_route(rule, page_url, page_html, details_url, details_status_co
                                     target.final_url, None,
                                     "portalın yönlendirdiği harici başvuru sitesi açılmadı",
                                     details_status_code=details_status_code)
+    if _DO_NOT_APPLY_HERE_RE.search(BeautifulSoup(page_html or "", "html.parser").get_text(" ")):
+        return ApplicationRoute(None, conditions_url, "portal", False, 200, page_url, None,
+                                "kurum bu sayfadan başvurulmamasını istiyor",
+                                details_status_code=details_status_code)
     # İlan sayfasıysa detay adresi başvuru adresiyle aynı: kartta ayrı
     # "Koşulları Gör" linki çıkmaz.
     return ApplicationRoute(page_url, conditions_url, "portal", True, 200, page_url,

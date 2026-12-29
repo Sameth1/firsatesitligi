@@ -52,9 +52,13 @@ SUPABASE_URL = os.getenv("SUPABASE_URL", "https://xhwwfkosopijlkssqirp.supabase.
 SUPABASE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "")
 H = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 
+# Özet, denetimden farklı olarak iyi Türkçe ister; denetim modeli zayıf yazıyor.
+SUMMARY_MODEL = os.getenv("SUMMARY_LLM_MODEL") or "z-ai/glm-5.3-flash"
+
 FETCH_LIMIT = 1000          # DB'den çekilen aktif kayıt tavanı
 SUMMARY_MAX_CHARS = 600     # 2-3 cümle bunun altında kalır; üstü şişkin sayılır
 ELIGIBILITY_MAX_CHARS = 1200
+FUNDING_MAX_CHARS = 400
 # Model "bilmiyorum" derse alanı yazmak yerine boş bırakmak için kaba filtre.
 _REFUSAL_MARKERS = (
     "bilinmiyor", "belirsiz", "bilgi yok", "yeterli bilgi",
@@ -85,13 +89,24 @@ Sana bir fırsat kaydının DB alanları verilir. Görevin, sonuç kartında gö
    • Orijinal zaten Türkçeyse hafifçe sadeleştir ya da aynen bırak.
    • Orijinal boş/yoksa bu alan MUTLAKA null olacak.
 
+3) funding_notes_tr — "Fon notu"nun kısa Türkçesi, 1-2 CÜMLE.
+   • Yalnız ne karşılandığı ve tutarlar (yol, konaklama, yemek, harçlık, ücret).
+     Kurum adı, ev kuralları ve oda ayrıntıları yazılmaz.
+   • Fon notunda destek bilgisi yoksa null.
+
+TERİMLER
+European Solidarity Corps / ESC → Avrupa Dayanışma Programı (ESC);
+pocket money → cep harçlığı; food → yemek; Info Pack → bilgi paketi;
+training course → eğitim kursu; youth worker → gençlik çalışanı.
+Doğal, dil bilgisi doğru Türkçe yaz; kelime kelime çevirme.
+
 BELİRSİZLİK KURALI
 Bir alanı doğru üretecek kadar bilgin yoksa o alana null yaz. Uydurmak yerine
 boş bırakmak DAHA İYİDİR; boş alanda site orijinal metni gösterir.
 
 ÇIKTI BİÇİMİ
 Yalnızca ham JSON döndür. Markdown, kod bloğu, açıklama yazma.
-{"summary_tr": "...", "eligibility_notes_tr": "..."}
+{"summary_tr": "...", "eligibility_notes_tr": "...", "funding_notes_tr": "..."}
 Üretemediğin alan için string yerine JSON null kullan."""
 
 
@@ -168,7 +183,7 @@ def build_user_text(opp, category_label):
         f"Dil şartı: {val(opp.get('language_requirement'))}\n"
         f"Son başvuru: {val(opp.get('deadline'))} / {val(opp.get('deadline_notes'))[:200]}\n"
         f"Uygunluk notu (orijinal): {val(opp.get('eligibility_notes'))[:1500]}\n\n"
-        "Bu alanlardan yola çıkarak summary_tr ve eligibility_notes_tr üret. "
+        "Bu alanlardan yola çıkarak summary_tr, eligibility_notes_tr ve funding_notes_tr üret. "
         "Yukarıda geçmeyen hiçbir bilgiyi ekleme."
     )
 
@@ -182,8 +197,9 @@ def _chat(user_text):
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": user_text},
         ],
-        timeout=45,
+        timeout=90,
         reasoning=False,
+        prefer=SUMMARY_MODEL,
     )
     if res is None or res.status_code != 200:
         detail = res.text[:200] if res is not None else "yanıt yok"
@@ -213,10 +229,10 @@ def clean_field(raw, max_chars):
 
 
 def generate(opp, category_label):
-    """(summary_tr, eligibility_notes_tr) — üretilemeyen alan None."""
+    """(summary_tr, eligibility_notes_tr, Türkçe fon notu) — üretilemeyen alan None."""
     out = _chat(build_user_text(opp, category_label))
     if out is None:
-        return None, None
+        return None, None, None
     text, finish = out
     t = (text or "").strip()
     if t.startswith("```"):                       # ```json ... ``` sarmalını söker
@@ -225,14 +241,17 @@ def generate(opp, category_label):
     if not isinstance(data, dict):
         snippet = t[:120] or "(boş content)"
         print(f"  ! LLM JSON çözülemedi (finish={finish}): {snippet}")
-        return None, None
+        return None, None, None
 
     summary = clean_field(data.get("summary_tr"), SUMMARY_MAX_CHARS)
     elig = clean_field(data.get("eligibility_notes_tr"), ELIGIBILITY_MAX_CHARS)
     # Orijinal uygunluk notu yoksa Türkçesi de olamaz — model uydurduysa at.
     if blank(opp.get("eligibility_notes")):
         elig = None
-    return summary, elig
+    funding = clean_field(data.get("funding_notes_tr"), FUNDING_MAX_CHARS)
+    if blank(opp.get("funding_notes")):
+        funding = None
+    return summary, elig, funding
 
 
 def main():
@@ -274,7 +293,7 @@ def main():
     n_sum = n_elig = n_skip = n_err = 0
     for i, o in enumerate(todo, 1):
         title = (o.get("title") or "")[:52]
-        summary, elig = generate(o, cats.get(o.get("category_id")))
+        summary, elig, funding = generate(o, cats.get(o.get("category_id")))
         if summary is None and elig is None:
             n_err += 1
             print(f"[{i}/{len(todo)}] ⚠ üretilemedi — {title}")
@@ -285,6 +304,10 @@ def main():
         if summary and (args.force or blank(o.get("summary_tr"))):
             body["summary_tr"] = summary
             n_sum += 1
+            # Türkçe sütunu yok; özgün metin submissions kaydında duruyor.
+            # --force elle yazılmış notu ezmesin diye yalnız özetsiz kayıtta.
+            if funding and blank(o.get("summary_tr")):
+                body["funding_notes"] = funding
         if elig and (args.force or blank(o.get("eligibility_notes_tr"))):
             body["eligibility_notes_tr"] = elig
             n_elig += 1
@@ -300,6 +323,8 @@ def main():
             print(f"      özet    : {body['summary_tr']}")
         if "eligibility_notes_tr" in body:
             print(f"      uygunluk: {body['eligibility_notes_tr'][:200]}")
+        if "funding_notes" in body:
+            print(f"      destek  : {body['funding_notes']}")
         if args.apply:
             try:
                 patch(o["id"], body)
