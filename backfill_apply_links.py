@@ -98,7 +98,7 @@ def hand_verified(row):
 
     Bu adresler çoğu zaman sayfadaki düğmeden bulunamıyor (JavaScript ile
     açılan ya da başka sitedeki formlar). Betik bulamadı diye silinmez; ölen
-    adresi günlük denetim yakalar (Aralık 2026: 24 kayıt böyle geri çekilmişti)."""
+    adresi günlük denetim yakalar (Aralık 2026: 21 kayıt böyle geri çekilmişti)."""
     return (row.get("application_route_status") == "verified"
             and (row.get("application_url_evidence") or "").startswith("Elle kontrol"))
 
