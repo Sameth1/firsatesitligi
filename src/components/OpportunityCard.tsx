@@ -5,6 +5,7 @@ import { CATEGORY_ICON_SRC } from '@/lib/category-assets'
 import Flag from '@/components/Flag'
 import { countryNameTr } from '@/lib/countries'
 import { formatDateTr } from '@/lib/format-date'
+import { turkishPageUrl } from '@/lib/turkish-page'
 
 const FUNDING_LABELS: Record<string, string> = {
   full: 'Tam Burs',
@@ -81,6 +82,7 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
   const primaryUrl = hasDirectApplication
     ? opp.official_url
     : (opp.details_url || opp.official_url)
+  const turkishUrl = turkishPageUrl(opp.details_url || opp.official_url)
   const applicationLabel = APPLICATION_LABELS[opp.application_method || ''] || 'Hemen Başvur'
 
   const fundingLabel = (opp.category_slug !== 'scholarship' && COVERAGE_LABELS[opp.funding_type])
@@ -265,7 +267,18 @@ export default function OpportunityCard({ opp }: { opp: Opportunity }) {
           {deadlineText}
         </span>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          {turkishUrl && (
+            <a
+              href={turkishUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Resmî sayfa Google Çeviri ile Türkçe açılır. Başvuruyu özgün sayfada yap."
+              style={{ fontSize: 12, color: 'var(--teal)', textDecoration: 'underline' }}
+            >
+              Türkçe oku ↗
+            </a>
+          )}
           {hasDirectApplication && opp.details_url && opp.details_url !== opp.official_url && (
             <a
               href={opp.details_url}

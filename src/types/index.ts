@@ -45,6 +45,19 @@ export type Opportunity = {
   application_url_verified_at?: string | null
 }
 
+/** Sonuçlardan çıkarılacaklar (bkz. docs/sql/133). */
+export type MatchExclude = {
+  countries?: string[]
+  categories?: string[]
+  study_levels?: string[]
+  fields?: string[]
+  languages?: string[]
+}
+
+/**
+ * Ülke, tür, kademe, bölüm ve dil virgülle ayrılmış birden çok değer alabilir
+ * ("DE,FR"); biri uyuyorsa kayıt eşleşir.
+ */
 export type MatchParams = {
   p_host_country?: string | null
   p_category_slug?: string | null
@@ -54,8 +67,8 @@ export type MatchParams = {
   p_study_level?: string | null
   p_highest_edu?: string | null
   p_field?: string | null
-  /** virgülle ayrılmış dil kodları ("en,de"); biri uyuyorsa eşleşir */
   p_language?: string | null
+  p_exclude?: MatchExclude | null
 }
 
 export type FilterOptions = {

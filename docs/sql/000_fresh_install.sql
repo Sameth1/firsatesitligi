@@ -779,10 +779,18 @@ begin
 end;
 $$;
 
-CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::text, p_category_slug text DEFAULT NULL::text, p_citizenship text DEFAULT 'TR'::text, p_age integer DEFAULT NULL::integer, p_study_level text DEFAULT NULL::text, p_highest_edu text DEFAULT NULL::text, p_field text DEFAULT NULL::text, p_language text DEFAULT NULL::text) RETURNS TABLE(id uuid, title text, official_url text, deadline date, deadline_notes text, host_countries text[], funding_type text, funding_notes text, eligibility_notes text, language_requirement text, age_min integer, age_max integer, category_slug text, category_label_tr text, category_color text, documents json, is_featured boolean, days_until_deadline integer, submitted_by_nickname text, last_url_check_at timestamp with time zone, last_url_check_status integer, summary_tr text, eligibility_notes_tr text, details_url text, application_route_status text, application_method text, application_url_verified_at timestamp with time zone)
+CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::text, p_category_slug text DEFAULT NULL::text, p_citizenship text DEFAULT 'TR'::text, p_age integer DEFAULT NULL::integer, p_study_level text DEFAULT NULL::text, p_highest_edu text DEFAULT NULL::text, p_field text DEFAULT NULL::text, p_language text DEFAULT NULL::text, p_exclude jsonb DEFAULT NULL::jsonb) RETURNS TABLE(id uuid, title text, official_url text, deadline date, deadline_notes text, host_countries text[], funding_type text, funding_notes text, eligibility_notes text, language_requirement text, age_min integer, age_max integer, category_slug text, category_label_tr text, category_color text, documents json, is_featured boolean, days_until_deadline integer, submitted_by_nickname text, last_url_check_at timestamp with time zone, last_url_check_status integer, summary_tr text, eligibility_notes_tr text, details_url text, application_route_status text, application_method text, application_url_verified_at timestamp with time zone)
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     AS $$
+  with haric as (
+    select
+      array(select jsonb_array_elements_text(coalesce(p_exclude->'countries', '[]'))) as countries,
+      array(select jsonb_array_elements_text(coalesce(p_exclude->'categories', '[]'))) as categories,
+      array(select jsonb_array_elements_text(coalesce(p_exclude->'study_levels', '[]'))) as study_levels,
+      array(select jsonb_array_elements_text(coalesce(p_exclude->'fields', '[]'))) as fields,
+      array(select jsonb_array_elements_text(coalesce(p_exclude->'languages', '[]'))) as languages
+  )
   select
     oc.id, oc.title, oc.official_url, oc.deadline, oc.deadline_notes,
     oc.host_countries, oc.funding_type, oc.funding_notes, oc.eligibility_notes,
@@ -795,6 +803,7 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
     opp.application_url_verified_at
   from public.opportunity_cards oc
   join public.opportunities opp on opp.id = oc.id
+  cross join haric
   where opp.is_active = true
     and (((opp.application_route_status = 'verified'
       and nullif(btrim(opp.official_url), '') is not null
@@ -805,8 +814,8 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
     and oc.category_slug is not null
 
     -- ── KATI ────────────────────────────────────────────────────
-    and (p_host_country is null or p_host_country = any(oc.host_countries))
-    and (p_category_slug is null or oc.category_slug = p_category_slug)
+    and (p_host_country is null or string_to_array(p_host_country, ',') && oc.host_countries)
+    and (p_category_slug is null or oc.category_slug = any(string_to_array(p_category_slug, ',')))
     and (p_citizenship is null
       or oc.eligible_citizenships is null
       or oc.eligible_citizenships = '{}'
@@ -816,9 +825,9 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
     and (p_age is null or oc.age_max is null or oc.age_max >= p_age)
 
     -- ── ESNEK: kayıt belirtmemişse elemez ───────────────────────
-    and (p_study_level is null or p_study_level = 'any'
+    and (p_study_level is null or 'any' = any(string_to_array(p_study_level, ','))
       or oc.study_level is null or oc.study_level = '{}'
-      or 'any' = any(oc.study_level) or p_study_level = any(oc.study_level))
+      or 'any' = any(oc.study_level) or string_to_array(p_study_level, ',') && oc.study_level)
 
     and (p_highest_edu is null
       or p_highest_edu not in ('lise', 'on_lisans')
@@ -828,12 +837,24 @@ CREATE FUNCTION public.match_opportunities(p_host_country text DEFAULT NULL::tex
 
     and (p_field is null
       or oc.target_fields is null or oc.target_fields = '{}'
-      or 'all' = any(oc.target_fields) or p_field = any(oc.target_fields))
+      or 'all' = any(oc.target_fields) or string_to_array(p_field, ',') && oc.target_fields)
 
     and (p_language is null
       or opp.required_languages is null or opp.required_languages = '{}'
       or 'all' = any(opp.required_languages)
       or opp.required_languages && string_to_array(lower(p_language), ','))
+
+    -- ── HARİÇ TUT ───────────────────────────────────────────────
+    -- Bir ülkesi hariç olan kayıt tümüyle elenir. Kademe, bölüm ve dilde kayıt
+    -- yalnız hariç tutulanları kabul ediyorsa elenir; şart yazmayan kalır.
+    and not (coalesce(oc.host_countries, '{}') && haric.countries)
+    and not (oc.category_slug = any(haric.categories))
+    and not (cardinality(coalesce(oc.study_level, '{}')) > 0
+      and coalesce(oc.study_level, '{}') <@ haric.study_levels)
+    and not (cardinality(coalesce(oc.target_fields, '{}')) > 0
+      and coalesce(oc.target_fields, '{}') <@ haric.fields)
+    and not (cardinality(coalesce(opp.required_languages, '{}')) > 0
+      and coalesce(opp.required_languages, '{}') <@ haric.languages)
 
     and (oc.deadline is null or oc.deadline >= current_date)
   order by oc.is_featured desc,
@@ -1642,7 +1663,7 @@ GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO service_role;
 GRANT SELECT ON public.categories, public.opportunities, public.documents, public.opportunity_cards
   TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION
-  public.match_opportunities(text,text,text,integer,text,text,text,text),
+  public.match_opportunities(text,text,text,integer,text,text,text,text,jsonb),
   public.get_filter_options()
   TO anon, authenticated;
 
