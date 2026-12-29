@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import SavedLink from './site/SavedLink'
 import SuggestOpportunityModal from './SuggestOpportunityModal'
 
 interface AppHeaderProps {
@@ -31,6 +32,7 @@ export default function AppHeader({ searchSnapshot, rightSlot }: AppHeaderProps)
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
+          <SavedLink />
           {rightSlot}
           <button
             onClick={() => setShowModal(true)}

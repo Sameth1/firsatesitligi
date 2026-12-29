@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import SavedLink from './SavedLink'
 
 /** Fırsat ve konu sayfalarının ortak çerçevesi: logo solda, birincil aksiyon sağ üstte. */
 export default function SiteShell({ crumbs, maxWidth = 1180, children }: {
@@ -19,7 +20,10 @@ export default function SiteShell({ crumbs, maxWidth = 1180, children }: {
           }}>
             <span className="brand-text">fırsat</span>eşitliği
           </Link>
-          <Link href="/" className="btn-primary site-cta">Bana uygun olanı bul</Link>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginLeft: 'auto' }}>
+            <SavedLink />
+            <Link href="/" className="btn-primary site-cta">Bana uygun olanı bul</Link>
+          </div>
         </header>
 
         <nav aria-label="Konum" style={{ fontSize: 12.5, color: 'var(--text-low)', marginBottom: 18, lineHeight: 1.7 }}>

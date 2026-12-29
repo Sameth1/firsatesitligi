@@ -474,3 +474,17 @@ button, a, input, [role="button"] {
 .fact-list dt { color: var(--text-low); }
 .fact-list dd { margin: 0; color: var(--text-hi); }
 @media (max-width: 560px) { .fact-list > div { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ── Kaydedilenler ────────────────────────────────────────── */
+.save-btn {
+  padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  color: var(--text-mid); background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.save-btn:hover { color: #fff; border-color: rgba(124, 92, 255, 0.6); background: rgba(124, 92, 255, 0.2); }
+.save-btn[aria-pressed='true'], .secondary-btn[aria-pressed='true'] { color: #FFD79A; border-color: rgba(255, 181, 71, 0.45); }
+.saved-link {
+  padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: #FFD79A; text-decoration: none; background: rgba(255, 181, 71, 0.1); border: 1px solid rgba(255, 181, 71, 0.32);
+}
+.saved-link:hover { background: rgba(255, 181, 71, 0.2); }
+.saved-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 16px 18px; border-radius: 18px; }

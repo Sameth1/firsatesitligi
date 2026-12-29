@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from 'next/navigation'
 import Flag from '@/components/Flag'
 import SiteShell from '@/components/site/SiteShell'
 import JsonLd from '@/components/site/JsonLd'
+import SaveButton from '@/components/site/SaveButton'
 import ShareButton from '@/components/site/ShareButton'
 import { countryNameTr } from '@/lib/countries'
 import { FIELD_LABELS } from '@/lib/fields'
@@ -176,6 +177,8 @@ export default async function OpportunityPage({ params }: Props) {
               Türkçe oku ↗
             </a>
           )}
+          {open && opp.deadline && <a href={`${path}/takvim.ics`} className="text-link">Takvime ekle</a>}
+          <SaveButton opp={{ id: opp.id, title: opp.title }} className="secondary-btn" />
           <ShareButton title={opp.title} url={SITE_URL + path} />
           {open && (
             <a href={direct ? opp.official_url : infoUrl} rel="noopener noreferrer" className="btn-primary site-cta"
