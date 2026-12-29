@@ -1,7 +1,7 @@
 import { ImageResponse } from 'next/og'
 import { countryNameTr } from '@/lib/countries'
 import { formatDateTr } from '@/lib/format-date'
-import { getPublished } from '@/lib/opportunity-pages'
+import { findPublished } from '@/lib/opportunity-pages'
 
 export const size = { width: 1200, height: 630 }
 export const contentType = 'image/png'
@@ -11,7 +11,7 @@ export const revalidate = 3600
 /** WhatsApp ve sosyal medyada bağlantının önizleme görseli. */
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
-  const opp = (await getPublished()).items.find(o => o.id.slice(0, 8) === slug.slice(-8))
+  const { opp } = await findPublished(slug)
   const country = opp && opp.host_countries.length === 1 ? countryNameTr(opp.host_countries[0]) : null
 
   return new ImageResponse(

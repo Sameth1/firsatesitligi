@@ -50,14 +50,14 @@ function decorate(slug: string) {
   }
 }
 
-async function fetchRows(): Promise<Row[]> {
+async function fetchRows(filter = '', revalidate = 3600): Promise<Row[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   if (!url || !key) throw new Error('Supabase adresi veya anahtarı tanımlı değil.')
   const res = await fetch(
     `${url}/rest/v1/opportunities?select=${COLUMNS}&is_active=eq.true`
-    + '&application_route_status=in.(verified,guided)&order=deadline.asc.nullslast,title.asc',
-    { headers: { apikey: key }, next: { revalidate: 3600 }, signal: AbortSignal.timeout(8000) },
+    + '&application_route_status=in.(verified,guided)&order=deadline.asc.nullslast,title.asc' + filter,
+    { headers: { apikey: key }, next: { revalidate }, signal: AbortSignal.timeout(8000) },
   )
   if (!res.ok) throw new Error(`opportunities ${res.status}`)
   return await res.json() as Row[]
@@ -81,21 +81,40 @@ function fallbackRows(): PageOpportunity[] {
     .sort((a, b) => (a.deadline ?? '9999').localeCompare(b.deadline ?? '9999'))
 }
 
+function toOpportunity({ categories, last_verified_at, created_at, ...row }: Row): PageOpportunity {
+  return {
+    ...row,
+    ...decorate(categories?.slug ?? ''),
+    days_until_deadline: daysUntil(row.deadline, todayInTurkey()),
+    checked_on: (last_verified_at ?? created_at)?.slice(0, 10) ?? null,
+  }
+}
+
 /** Yayındaki bütün kayıtlar; son tarihi geçmiş ama henüz kaldırılmamış olanlar dâhil. */
 export async function getPublished(): Promise<{ live: boolean; items: PageOpportunity[] }> {
   try {
-    const today = todayInTurkey()
-    const items = (await fetchRows()).map(({ categories, last_verified_at, created_at, ...row }) => ({
-      ...row,
-      ...decorate(categories?.slug ?? ''),
-      days_until_deadline: daysUntil(row.deadline, today),
-      checked_on: (last_verified_at ?? created_at)?.slice(0, 10) ?? null,
-    }))
-    return { live: true, items }
+    return { live: true, items: (await fetchRows()).map(toOpportunity) }
   } catch (error) {
     console.error('Fırsat sayfaları yedek listeyle üretildi:', error)
     return { live: false, items: fallbackRows() }
   }
+}
+
+/**
+ * Adresteki kısa kimlikle kayıt. Saatlik listede yoksa veritabanına ayrıca
+ * sorulur: yeni yayımlanan kaydın sayfası liste yenilenene kadar 404 kalmasın.
+ */
+export async function findPublished(slug: string): Promise<{ opp: PageOpportunity | undefined; items: PageOpportunity[] }> {
+  const { live, items } = await getPublished()
+  const key = slug.slice(-8)
+  const opp = items.find(o => o.id.slice(0, 8) === key)
+  if (opp || !/^[0-9a-f]{8}$/.test(key)) return { opp, items }
+  // Yedek listede olmayan kayıt veritabanında olabilir: hata verilirse son
+  // sağlam sayfa yayında kalır, 404 ise önbelleğe girerdi.
+  if (!live) throw new Error('Veritabanına ulaşılamadı.')
+  const [row] = await fetchRows(
+    `&id=gte.${key}-0000-0000-0000-000000000000&id=lte.${key}-ffff-ffff-ffff-ffffffffffff`, 60)
+  return { opp: row && toOpportunity(row), items }
 }
 
 export function isOpen(opp: Opportunity): boolean {
