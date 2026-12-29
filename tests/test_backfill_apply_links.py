@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 import backfill_apply_links as backfill
 from application_links import ApplicationRoute
@@ -21,6 +22,34 @@ class TransientFailureTests(unittest.TestCase):
         self.assertFalse(backfill.transient_failure(route(False, 200)))
         self.assertFalse(backfill.transient_failure(route(False, 404)))
         self.assertFalse(backfill.transient_failure(route(True, None)))
+
+
+class HandVerifiedTests(unittest.TestCase):
+    def test_only_hand_verified_direct_links_are_protected(self):
+        hand = "Elle kontrol, 22 Aralık 2026"
+        for status, evidence, expected in (
+            ("verified", hand, True),
+            ("guided", hand, False),
+            ("verified", "Apply now", False),
+            ("verified", None, False),
+        ):
+            with self.subTest(status=status, evidence=evidence):
+                self.assertEqual(backfill.hand_verified({
+                    "application_route_status": status,
+                    "application_url_evidence": evidence,
+                }), expected)
+
+    def test_run_leaves_hand_verified_rows_untouched(self):
+        row = {"id": "1", "title": "T", "official_url": "https://example.org/form",
+               "details_url": "https://example.org", "application_route_status": "verified",
+               "application_url_evidence": "Elle kontrol, 22 Aralık 2026"}
+        with mock.patch.object(backfill, "fetch_active", return_value=[row]), \
+                mock.patch.object(backfill, "resolve_application_route") as resolve, \
+                mock.patch.object(backfill, "patch") as patch, \
+                mock.patch("sys.argv", ["x", "--apply"]):
+            backfill.main()
+        resolve.assert_not_called()
+        patch.assert_not_called()
 
 
 class RestoreMissingTests(unittest.TestCase):

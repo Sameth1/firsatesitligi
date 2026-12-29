@@ -38,7 +38,7 @@ def fetch_active(limit=None):
     common = "id,title,official_url,funding_notes,submitted_by_nickname,is_active"
     extended = (
         common + ",details_url,source_url,application_route_status,"
-        "application_method,application_url_verified_at,review_flag"
+        "application_method,application_url_verified_at,application_url_evidence,review_flag"
     )
     params = {"is_active": "eq.true", "select": extended, "order": "title.asc"}
     if limit:
@@ -93,6 +93,16 @@ def restorable_missing(row):
             and is_safe_guided_url(row.get("details_url") or ""))
 
 
+def hand_verified(row):
+    """Başvuru adresi elle doğrulanmış mı?
+
+    Bu adresler çoğu zaman sayfadaki düğmeden bulunamıyor (JavaScript ile
+    açılan ya da başka sitedeki formlar). Betik bulamadı diye silinmez; ölen
+    adresi günlük denetim yakalar (Aralık 2026: 24 kayıt böyle geri çekilmişti)."""
+    return (row.get("application_route_status") == "verified"
+            and (row.get("application_url_evidence") or "").startswith("Elle kontrol"))
+
+
 def result_row(row, route):
     return {
         "id": row["id"],
@@ -128,6 +138,10 @@ def main():
     verified_at = datetime.now(timezone.utc).isoformat()
 
     for index, row in enumerate(rows, 1):
+        if hand_verified(row):
+            counts["hand_verified"] += 1
+            print(f"{index:>3}/{len(rows)} = {row['title'][:58]} — elle doğrulanmış, değiştirilmedi")
+            continue
         start = route_start(row)
         if not start:
             counts["missing"] += 1
@@ -216,7 +230,8 @@ def main():
         f"\nDoğrudan: {counts['verified']} · Rehberli: {counts['guided']} · "
         f"Çözülemedi: {counts['unresolved']} · URL yok: {counts['missing']} · "
         f"Erişilemedi (dokunulmadı): {counts['skipped']} · "
-        f"Erişilemedi (rehberliye döndü): {counts['restored']}"
+        f"Erişilemedi (rehberliye döndü): {counts['restored']} · "
+        f"Elle doğrulanmış (dokunulmadı): {counts['hand_verified']}"
     )
     if not args.apply:
         print("DB değişmedi. Yazmak için migration 113 sonrası --apply gerekir.")

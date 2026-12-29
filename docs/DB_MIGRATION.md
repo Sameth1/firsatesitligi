@@ -9,9 +9,10 @@ Boş bir Supabase projesinde yalnız iki dosya, bu sırayla:
 131_more_categories_and_opportunities.sql → 6 ek fırsat türü + kontrol edilmiş 113 fırsat
 132_multi_language_and_any_citizenship.sql → Çoklu dil + vatandaşlık fark etmez
 133_exclude_and_multi_select.sql → Hariç tut + her alanda çoklu seçim
+134_restore_hand_verified_links.sql → Elle doğrulanmış başvuru adresleri geri
 ```
 
-131, 130'daki 50 kaydı da içerir; 130'u ayrıca çalıştırmak gerekmez. Bundan sonraki geçişler (134+) bunun üstüne çalıştırılır.
+131, 130'daki 50 kaydı da içerir; 130'u ayrıca çalıştırmak gerekmez. Bundan sonraki geçişler (135+) bunun üstüne çalıştırılır.
 
 ## Eski Çalıştırma Sırası (tarihsel; 001–003 repoda yok)
 
