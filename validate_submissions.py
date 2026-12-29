@@ -1055,12 +1055,14 @@ def fill_summary_tr(opportunity_id, dry_run):
     opp = rows[0]
 
     categories = bf.fetch_categories()
-    summary, elig = bf.generate(opp, categories.get(opp.get("category_id")))
+    summary, elig, funding = bf.generate(opp, categories.get(opp.get("category_id")))
     body = {}
     if summary:
         body["summary_tr"] = summary
     if elig:
         body["eligibility_notes_tr"] = elig
+    if summary and funding:
+        body["funding_notes"] = funding
     if not body:
         print("  ! özet üretilemedi (model boş döndü) — backfill sonra tamamlar")
         return
@@ -1582,10 +1584,18 @@ def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True):
         }
         if reasoning and LLM_REASONING_EFFORT:
             body["reasoning_effort"] = LLM_REASONING_EFFORT
+        if not reasoning:
+            # Akıl yürüten modeller parametresiz çağrıda bütçeyi düşünmeye
+            # harcayıp boş yanıt döndürüyor (Aralık 2026: 8 özetin 7'si).
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         res = _post_chat_once(body, timeout or LLM_TIMEOUT)
         if (res is not None and res.status_code == 400 and "reasoning_effort" in body
                 and "reasoning" in res.text.casefold()):
             body = {k: v for k, v in body.items() if k != "reasoning_effort"}
+            res = _post_chat_once(body, timeout or LLM_TIMEOUT)
+        if (res is not None and res.status_code in (400, 422)
+                and "chat_template_kwargs" in body):
+            body.pop("chat_template_kwargs")
             res = _post_chat_once(body, timeout or LLM_TIMEOUT)
         last = res
         if res is not None and res.status_code in MODEL_GONE_STATUSES:
