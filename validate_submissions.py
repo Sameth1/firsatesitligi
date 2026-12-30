@@ -242,6 +242,14 @@ EXPLICIT_CLOSED_PHRASES = (
     "deadline has passed", "no longer accepting applications",
     "programme has ended", "program has ended",
 )
+# Takvim düzeltmesini engelleyen daha geniş liste: kontenjan dolmuş olabilir.
+CLOSED_ON_PAGE_RE = re.compile(
+    "|".join(map(re.escape, EXPLICIT_CLOSED_PHRASES))
+    + r"|(?:positions?|places?|spots?|vacanc(?:y|ies)|call) (?:is|are|has been|have been) "
+      r"(?:already |now )?(?:filled|closed|taken)"
+      r"|no longer (?:available|open|accepting)|fully booked"
+      r"|(?:kontenjan|kontenjanlar)[ıi]?(?:mız)? dol(?:du|muştur)",
+    re.IGNORECASE)
 
 
 def platform_today():
@@ -1672,7 +1680,7 @@ def route_evidence_line(sub):
             f"{sub['application_url_evidence']}\n")
 
 
-def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None, date_note=""):
+def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None):
     """LLM'e (OpenAI-uyumlu chat/completions) sorar, karar dict'i döndürür
     (hata → None). SYSTEM_PROMPT ve user_text sağlayıcıdan bağımsızdır; yalnızca
     taşıyıcı format OpenAI şemasıdır."""
@@ -1687,8 +1695,7 @@ def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None, date_note
         )
     user_text = (
         f"BUGÜNÜN TARİHİ: {platform_today().isoformat()}\n"
-        "(Fırsatın açık/kapalı olduğunu bu tarihe göre belirle; kendi tarih bilgine güvenme.)\n"
-        f"{date_note}\n"
+        "(Fırsatın açık/kapalı olduğunu bu tarihe göre belirle; kendi tarih bilgine güvenme.)\n\n"
         "SUBMISSION\n"
         f"Başlık: {sub.get('title') or '(yok)'}\n"
         f"Kategori slug: {sub.get('category_slug') or '(belirtilmemiş)'}\n"
@@ -2301,17 +2308,27 @@ def verdict_date_consistency_blockers(sub, verdict, today=None):
     return []
 
 
-def date_check_note(sub, verdict, today=None):
-    """Takvimi yanlış hesaplayan modele ikinci soruda verilen kesin sonuç."""
-    today = today or platform_today()
-    deadline = _verdict_deadline(sub, verdict)
-    if deadline is None or deadline < today:
-        return ""
-    days = (deadline - today).days
-    left = "bugün son gün" if days == 0 else f"{days} gün var"
-    return (f"TAKVİM KONTROLÜ (kesin hesap): {deadline.isoformat()} geçmemiştir, {left}. "
-            "Bu tarihi kapanmış sayma; sayfada açık bir kapanış ifadesi yoksa "
-            "kaydı bu tarihe dayanarak kapalı işaretleme.\n")
+def correct_calendar_error(sub, verdict, page_text, today=None):
+    """Son tarihi geçmemiş ilana "kapalı" diyen modelin takvim hatasını düzeltir.
+
+    Model bugün/yarın biten ilanı ısrarla geçmiş sayıyor (30 Aralık 2026: kesin
+    sonuç verilip yeniden sorulunca 4'te 4 aynı hata). Tarih karşılaştırması
+    kesin hesaptır; yalnız tarih sayfadaki birebir alıntıyla kanıtlıysa ve
+    sayfada kapanış ifadesi yoksa durum düzeltilir. Diğer kapılar aynen işler.
+    """
+    if not verdict_date_consistency_blockers(sub, verdict, today=today):
+        return False
+    if verdict.get("durum") != "kapali" or deadline_verification_blockers(verdict, today=today):
+        return False
+    page = _normalize_evidence_text(page_text)
+    quote = _normalize_evidence_text((verdict.get("kanitlar") or {}).get("son_tarih"))
+    if len(quote) < 5 or quote not in page or CLOSED_ON_PAGE_RE.search(page):
+        return False
+    verdict["durum"] = "acik"
+    verdict["gerekce"] = (f"Son başvuru {_verdict_deadline(sub, verdict).isoformat()}, henüz geçmedi "
+                          f"(takvim kodla hesaplandı). Modelin notu: {verdict.get('gerekce') or ''}")
+    print("  Model son tarihi yanlış hesapladı → takvim kodla düzeltildi")
+    return True
 
 
 def decide(verdict):
@@ -2858,16 +2875,8 @@ def process(sub, dry_run, known_urls, seen_urls, stats):
         print("  LLM hatası → AGENT KUYRUĞUNDA TEKRAR DENE")
         return "tekrar"
 
+    correct_calendar_error(sub, verdict, page_text)
     date_errors = verdict_date_consistency_blockers(sub, verdict)
-    note = date_check_note(sub, verdict) if date_errors else ""
-    if note:
-        print("  Model son tarihi yanlış hesapladı → takvim sonucu verilip bir kez daha soruluyor")
-        stats["llm_calls"] += 1
-        retry = judge_with_llm(sub, url, http_note, page_text, date_note=note)
-        time.sleep(LLM_MIN_INTERVAL)
-        if retry is not None:
-            verdict = retry
-            date_errors = verdict_date_consistency_blockers(sub, verdict)
     sub["_agent_eval_validation"] = verdict
 
     if date_errors:
@@ -2913,13 +2922,14 @@ def process(sub, dry_run, known_urls, seen_urls, stats):
         print("  İlk denetim olumlu → bağımsız ikinci LLM denetimi...")
         stats["llm_calls"] += 1
         second_verdict = judge_with_llm(
-            sub, url, http_note, page_text, prior_verdict=verdict, date_note=note
+            sub, url, http_note, page_text, prior_verdict=verdict
         )
         time.sleep(LLM_MIN_INTERVAL)
         if second_verdict is None:
             apply_decision(sub, "tekrar", "ikinci LLM denetimi alınamadı", dry_run)
             print("  İkinci denetim hatası → AGENT KUYRUĞUNDA TEKRAR DENE")
             return "tekrar"
+        correct_calendar_error(sub, second_verdict, page_text)
         second_eylem, second_gerekce = decide(second_verdict)
         if second_eylem == "reddet":
             reason = f"İkinci denetim reddetti: {second_gerekce}"
