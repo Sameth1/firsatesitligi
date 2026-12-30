@@ -379,43 +379,40 @@ class DecisionFlowTests(unittest.TestCase):
 
         self.assertEqual(blockers, [])
 
-    def test_calendar_note_states_the_computed_result(self):
-        submission = complete_submission()
-        submission["deadline_text"] = "2026-09-12"
+    def _closed_by_calendar_mistake(self):
         verdict = verdict_with_quotes("")
         verdict["dogrulanmis_filtreler"]["deadline"] = "2026-09-12"
-        note = validator.date_check_note(submission, verdict, today=date(2026, 9, 11))
-        self.assertIn("2026-09-12 geçmemiştir, 1 gün var", note)
-        self.assertIn("bugün son gün", validator.date_check_note(
-            submission, verdict, today=date(2026, 9, 12)))
-        self.assertEqual("", validator.date_check_note(
-            submission, verdict, today=date(2026, 9, 13)))
+        verdict.update({"durum": "kapali", "guven": "yuksek", "surekli_basvuru": False})
+        verdict["kanitlar"].update({
+            "guncellik": "Application deadline: 12/09/2026",
+            "son_tarih": "Application deadline: 12/09/2026",
+        })
+        return verdict
 
-    @patch("validate_submissions.time.sleep")
-    @patch("validate_submissions.platform_today", return_value=date(2026, 9, 11))
-    @patch("validate_submissions.judge_with_llm")
-    @patch("validate_submissions.fetch_page")
-    @patch("validate_submissions.apply_decision")
-    def test_wrong_calendar_answer_is_asked_again_once(
-        self, apply_decision, fetch_page, judge_with_llm, _today, _sleep
-    ):
-        fetch_page.return_value = (
-            200, "https://example.org/program/apply",
-            "<html><body>" + ("Current scholarship details. " * 10) + "</body></html>", None)
-        submission = complete_submission()
-        submission.update({"id": "test", "source_url": submission["url"],
-                           "deadline_text": "2026-09-12"})
-        verdict = verdict_with_quotes("")
-        verdict["dogrulanmis_filtreler"]["deadline"] = "2026-09-12"
-        verdict.update({"durum": "kapali", "guven": "yuksek"})
-        verdict["kanitlar"]["guncellik"] = "Deadline: 12 September 2026"
-        judge_with_llm.return_value = verdict
+    def test_calendar_mistake_is_corrected_only_with_proof_on_the_page(self):
+        page = "Volunteering in Spain. Application deadline: 12/09/2026 23:59"
+        cases = [
+            (page, date(2026, 9, 11), True),
+            (page, date(2026, 9, 12), True),
+            (page, date(2026, 9, 13), False),
+            ("Volunteering in Spain.", date(2026, 9, 11), False),
+            (page + " All positions have been filled", date(2026, 9, 11), False),
+            (page + " Applications are closed", date(2026, 9, 11), False),
+        ]
+        for text, today, expected in cases:
+            with self.subTest(text=text, today=today):
+                verdict = self._closed_by_calendar_mistake()
+                fixed = validator.correct_calendar_error(
+                    complete_submission(), verdict, text, today=today)
+                self.assertEqual(fixed, expected)
+                self.assertEqual(verdict["durum"], "acik" if expected else "kapali")
 
-        result = validator.process(submission, True, set(), set(), {"llm_calls": 0})
-
-        self.assertEqual(result, "tekrar")
-        self.assertEqual(judge_with_llm.call_count, 2)
-        self.assertIn("2026-09-12", judge_with_llm.call_args.kwargs["date_note"])
+    def test_open_verdict_is_left_alone(self):
+        verdict = self._closed_by_calendar_mistake()
+        verdict["durum"] = "acik"
+        self.assertFalse(validator.correct_calendar_error(
+            complete_submission(), verdict, "Application deadline: 12/09/2026",
+            today=date(2026, 9, 11)))
 
     @patch("validate_submissions.apply_decision")
     def test_incomplete_record_is_rejected_not_queued(self, apply_decision):
