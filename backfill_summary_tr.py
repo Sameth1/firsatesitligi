@@ -57,6 +57,7 @@ H = {"apikey": SUPABASE_KEY, "Authorization": f"Bearer {SUPABASE_KEY}"}
 SUMMARY_MODELS = [m.strip() for m in (os.getenv("SUMMARY_LLM_MODEL") or (
     "z-ai/glm-5.3-flash,nvidia/nemotron-3-ultra-550b-a55b,qwen/qwen4-35b-a3b")).split(",") if m.strip()]
 SUMMARY_MAX_TOKENS = 6000
+_UNREACHABLE = set()         # zaman aşımına uğrayan modeli her kayıtta yeniden bekleme
 
 FETCH_LIMIT = 1000          # DB'den çekilen aktif kayıt tavanı
 SUMMARY_MAX_CHARS = 600     # 2-3 cümle bunun altında kalır; üstü şişkin sayılır
@@ -203,11 +204,13 @@ def _chat(user_text, model):
         timeout=90,
         reasoning=False,
         prefer=model,
+        fallback=model == SUMMARY_MODELS[-1],
         max_tokens=SUMMARY_MAX_TOKENS,
     )
     if res is None or res.status_code != 200:
+        _UNREACHABLE.add(model)
         detail = res.text[:200] if res is not None else "yanıt yok"
-        print(f"  ! LLM HTTP {getattr(res, 'status_code', '?')}: {detail}")
+        print(f"  ! LLM HTTP {getattr(res, 'status_code', '?')} ({model}): {detail}")
         return None
     try:
         choice = res.json()["choices"][0]
@@ -235,7 +238,8 @@ def clean_field(raw, max_chars):
 def generate(opp, category_label):
     """(summary_tr, eligibility_notes_tr, Türkçe fon notu) — üretilemeyen alan None."""
     user_text = build_user_text(opp, category_label)
-    for model in SUMMARY_MODELS:
+    fields = (None, None, None)
+    for model in [m for m in SUMMARY_MODELS if m not in _UNREACHABLE] or SUMMARY_MODELS[-1:]:
         fields = _generate_with(model, user_text, opp)
         if fields[0]:
             return fields

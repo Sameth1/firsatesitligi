@@ -379,6 +379,44 @@ class DecisionFlowTests(unittest.TestCase):
 
         self.assertEqual(blockers, [])
 
+    def test_calendar_note_states_the_computed_result(self):
+        submission = complete_submission()
+        submission["deadline_text"] = "2026-09-12"
+        verdict = verdict_with_quotes("")
+        verdict["dogrulanmis_filtreler"]["deadline"] = "2026-09-12"
+        note = validator.date_check_note(submission, verdict, today=date(2026, 9, 11))
+        self.assertIn("2026-09-12 geçmemiştir, 1 gün var", note)
+        self.assertIn("bugün son gün", validator.date_check_note(
+            submission, verdict, today=date(2026, 9, 12)))
+        self.assertEqual("", validator.date_check_note(
+            submission, verdict, today=date(2026, 9, 13)))
+
+    @patch("validate_submissions.time.sleep")
+    @patch("validate_submissions.platform_today", return_value=date(2026, 9, 11))
+    @patch("validate_submissions.judge_with_llm")
+    @patch("validate_submissions.fetch_page")
+    @patch("validate_submissions.apply_decision")
+    def test_wrong_calendar_answer_is_asked_again_once(
+        self, apply_decision, fetch_page, judge_with_llm, _today, _sleep
+    ):
+        fetch_page.return_value = (
+            200, "https://example.org/program/apply",
+            "<html><body>" + ("Current scholarship details. " * 10) + "</body></html>", None)
+        submission = complete_submission()
+        submission.update({"id": "test", "source_url": submission["url"],
+                           "deadline_text": "2026-09-12"})
+        verdict = verdict_with_quotes("")
+        verdict["dogrulanmis_filtreler"]["deadline"] = "2026-09-12"
+        verdict.update({"durum": "kapali", "guven": "yuksek"})
+        verdict["kanitlar"]["guncellik"] = "Deadline: 12 September 2026"
+        judge_with_llm.return_value = verdict
+
+        result = validator.process(submission, True, set(), set(), {"llm_calls": 0})
+
+        self.assertEqual(result, "tekrar")
+        self.assertEqual(judge_with_llm.call_count, 2)
+        self.assertIn("2026-09-12", judge_with_llm.call_args.kwargs["date_note"])
+
     @patch("validate_submissions.apply_decision")
     def test_incomplete_record_is_rejected_not_queued(self, apply_decision):
         submission = complete_submission()

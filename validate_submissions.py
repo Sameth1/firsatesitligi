@@ -1562,13 +1562,15 @@ def discover_models(tried):
     return [i for _, i in ranked][:DISCOVERY_MAX_MODELS]
 
 
-def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True, prefer=None):
+def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True, prefer=None,
+              fallback=True):
     """chat/completions çağrısı; kaldırılmış modelden yedeğe kendiliğinden geçer.
 
     404/410 "model yok / ömrü doldu" yanıtında sıradaki modele geçilir ve
     çalışan model bu süreç boyunca hatırlanır. Model "reasoning_effort"
     parametresini tanımıyorsa (400) parametre atılıp aynı model yeniden denenir.
-    ``prefer`` verilirse önce o model denenir; 200 dönmezse olağan sıraya geçilir.
+    ``prefer`` verilirse önce o model denenir; 200 dönmezse olağan sıraya geçilir
+    (``fallback=False``: geçilmez, çağıran kendi sıradaki modelini dener).
     Dönüş: HTTP yanıtı (başarısızsa son hata yanıtı) ya da None.
     """
     global _ACTIVE_LLM_MODEL
@@ -1579,6 +1581,8 @@ def post_chat(messages, *, max_tokens=None, timeout=None, reasoning=True, prefer
             body["chat_template_kwargs"] = {"enable_thinking": False}
         res = _post_chat_once(body, timeout or LLM_TIMEOUT)
         if res is not None and res.status_code == 200:
+            return res
+        if not fallback:
             return res
         print(f"  tercih edilen model yanıt vermedi ({prefer}, "
               f"HTTP {getattr(res, 'status_code', '?')}); olağan sıraya geçiliyor")
@@ -1668,7 +1672,7 @@ def route_evidence_line(sub):
             f"{sub['application_url_evidence']}\n")
 
 
-def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None):
+def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None, date_note=""):
     """LLM'e (OpenAI-uyumlu chat/completions) sorar, karar dict'i döndürür
     (hata → None). SYSTEM_PROMPT ve user_text sağlayıcıdan bağımsızdır; yalnızca
     taşıyıcı format OpenAI şemasıdır."""
@@ -1683,7 +1687,8 @@ def judge_with_llm(sub, url, http_note, page_text, prior_verdict=None):
         )
     user_text = (
         f"BUGÜNÜN TARİHİ: {platform_today().isoformat()}\n"
-        "(Fırsatın açık/kapalı olduğunu bu tarihe göre belirle; kendi tarih bilgine güvenme.)\n\n"
+        "(Fırsatın açık/kapalı olduğunu bu tarihe göre belirle; kendi tarih bilgine güvenme.)\n"
+        f"{date_note}\n"
         "SUBMISSION\n"
         f"Başlık: {sub.get('title') or '(yok)'}\n"
         f"Kategori slug: {sub.get('category_slug') or '(belirtilmemiş)'}\n"
@@ -2296,6 +2301,19 @@ def verdict_date_consistency_blockers(sub, verdict, today=None):
     return []
 
 
+def date_check_note(sub, verdict, today=None):
+    """Takvimi yanlış hesaplayan modele ikinci soruda verilen kesin sonuç."""
+    today = today or platform_today()
+    deadline = _verdict_deadline(sub, verdict)
+    if deadline is None or deadline < today:
+        return ""
+    days = (deadline - today).days
+    left = "bugün son gün" if days == 0 else f"{days} gün var"
+    return (f"TAKVİM KONTROLÜ (kesin hesap): {deadline.isoformat()} geçmemiştir, {left}. "
+            "Bu tarihi kapanmış sayma; sayfada açık bir kapanış ifadesi yoksa "
+            "kaydı bu tarihe dayanarak kapalı işaretleme.\n")
+
+
 def decide(verdict):
     """Karar dict'i -> (eylem, gerekce). eylem: reddet | onayla | belirsiz.
 
@@ -2840,9 +2858,18 @@ def process(sub, dry_run, known_urls, seen_urls, stats):
         print("  LLM hatası → AGENT KUYRUĞUNDA TEKRAR DENE")
         return "tekrar"
 
+    date_errors = verdict_date_consistency_blockers(sub, verdict)
+    note = date_check_note(sub, verdict) if date_errors else ""
+    if note:
+        print("  Model son tarihi yanlış hesapladı → takvim sonucu verilip bir kez daha soruluyor")
+        stats["llm_calls"] += 1
+        retry = judge_with_llm(sub, url, http_note, page_text, date_note=note)
+        time.sleep(LLM_MIN_INTERVAL)
+        if retry is not None:
+            verdict = retry
+            date_errors = verdict_date_consistency_blockers(sub, verdict)
     sub["_agent_eval_validation"] = verdict
 
-    date_errors = verdict_date_consistency_blockers(sub, verdict)
     if date_errors:
         reason = "Agent tarih kontrolü tutarsız: " + "; ".join(date_errors)
         apply_decision(sub, "tekrar", reason, dry_run)
@@ -2886,7 +2913,7 @@ def process(sub, dry_run, known_urls, seen_urls, stats):
         print("  İlk denetim olumlu → bağımsız ikinci LLM denetimi...")
         stats["llm_calls"] += 1
         second_verdict = judge_with_llm(
-            sub, url, http_note, page_text, prior_verdict=verdict
+            sub, url, http_note, page_text, prior_verdict=verdict, date_note=note
         )
         time.sleep(LLM_MIN_INTERVAL)
         if second_verdict is None:
