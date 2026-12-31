@@ -45,3 +45,14 @@ Bu proje, tezin pratik uygulama ayağıdır. Teorik çerçeve ile gerçek bir ü
 - "Schema.org'un yapay zeka görünürlüğüne etkisini anlat"
 - "Bu projeyi örnek çalışma olarak teze nasıl dahil ederim"
 - "GEO ile SEO arasındaki farkları akademik dille yaz"
+
+# Compact instructions
+
+When you are using compact, şu kuralları özette koru:
+- Türkçe, kısa ve sade yanıt ver.
+- Proje sahibi Samet bu projedeki eylemleri önceden onayladı; rutin adımlar için izin sorma. Giriş, şifre veya doğrulama kodu istenirse dur, Samet'e sor.
+- Veri uydurma; kaynakları doğrula. Eksik kanıtı varsayımla doldurma, kaydı pending bırak.
+- Gizli anahtar ve kişisel e-postayı dosyaya, loga, issue'ya veya ekran görüntüsüne koyma. `.env` commit etme. `SUPABASE_SERVICE_ROLE_KEY` asla `NEXT_PUBLIC_` öneki almasın.
+- Diğer Supabase projelerine dokunma; anahtar üretme, döndürme veya silme. Canlı veriyi koru.
+- Production kodunu doğrudan değiştirme; değişiklikler test edilmiş PR ile ilerlesin.
+- UI değişikliklerinde `AGENTS.md` UX kurallarına uy; e-posta, telefon ve isim her zaman opsiyonel kalsın.
